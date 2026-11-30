@@ -63,9 +63,13 @@ A module's figure answers "what do I pass in, what does it create, and what do I
 |---|---|---|
 | Inputs | 40, 340 | One **list box** per group of related variables, titled by what they configure ("Mount settings", "Network"). List the variable names one per line, or two related names per line. Add a dashed **no effect yet** list box for unused inputs, if there are any |
 | Resources created | 480, 320 | One list box per resource: the address in bold (`vault_mount.this`), then up to two lines of key facts (`type = kv, version 2`). Show `count`/`for_each` as `×N` |
-| Outputs | 900, 220 | One component box per output, labelled with the output name |
+| Outputs | 900, 220 | One component box per output, labelled with the output name. At most 8, then a muted `+N more outputs` text line |
 
-- Connectors run from each input group to the resources it feeds, and from each resource to its outputs, with no labels. The dashed box gets no connector, because it feeds nothing.
+- **One row per input group.** Place each input group level with the resource it mainly feeds, and give it exactly one connector, running straight across. If a group also configures other resources (network settings that apply to the instance too, say), say so in the doc's prose rather than adding a crossing connector. Several groups sharing one connector trunk make the wiring unreadable.
+- An input group can feed two resources in its row, stacked one above the other, such as an "Optional add-ons" group feeding an IAM box and an Elastic IP box.
+- Draw outputs level with the resource that produces them, and connect **every** output you show. If there are more outputs than fit, show the key ones and add a muted text line, such as `+22 more outputs`.
+- Connectors have no labels. The dashed box gets no connector, because it feeds nothing.
+- Get the `+N more` counts from `module_inventory.py --groups`, never by counting by hand.
 - If the reader must authenticate first, add a small component box above the Inputs column (e.g. "Vault auth") with a connector to the resources. Keep it generic.
 - No legend. Each box's title says what it is, including the dashed `No effect yet` box.
 - The `tfnd=list` style key marks list boxes. The checker allows multi-line lists there, but checks each line's length.

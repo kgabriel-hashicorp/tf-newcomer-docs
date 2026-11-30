@@ -14,6 +14,8 @@ If step 2 found exposed secrets (credentials in `.tf` defaults, committed state 
 
 ## Modules: ask when the repo doesn't say
 
+- **Copied module** (only if the inventory found signs of one). Is it an unmodified copy of the upstream module, and which version? Default: say "based on" the upstream module, link its docs for the full reference, and don't claim it's unmodified.
+- **Broken example callers** (only if the inventory reported any). Default: don't link them. Name the file and the bad `source`, and suggest the fix.
 - What `source` string should callers use (relative path, registry, git)? Default: whatever the repo's own example caller uses.
 - Which inputs does a first caller actually set? Default: the ones the example caller sets.
 - Are unused inputs about to be wired up? Default: document them as "no effect yet". If they're about to be wired up, ask whether to wait.

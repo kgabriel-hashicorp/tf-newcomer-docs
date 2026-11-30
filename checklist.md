@@ -10,6 +10,9 @@ Run `scripts/check_diagrams.py` first, then go through every item below. An item
 - [ ] Any exposed secrets found in the repo were reported to the author by file name, never by value.
 - [ ] Every unused input (declared, but referenced by no resource, local or output) is labelled as having no effect.
 - [ ] Every CLI command and flag in the doc exists in the tool version the doc states. For example, `vault kv put -mount=` needs Vault 1.11 or later.
+- [ ] Every number in the doc (inputs, outputs, resources, "+N more") matches `module_inventory.py` output or another command, not an estimate.
+- [ ] The doc reads module outputs as `module.<name>.<output>`, and never tells readers that `terraform output` shows a module's outputs.
+- [ ] The doc doesn't link any example caller that `module_inventory.py` reported as `BROKEN`, and the author has been told about each one.
 - [ ] Every HCL block passed `terraform init -backend=false`, `validate` and `fmt -check`, or the delivery note says Terraform wasn't available.
 
 ## Reader path

@@ -1,0 +1,121 @@
+<mxfile host="tf-newcomer-docs">
+  <diagram id="terraform-aws-ec2" name="terraform-aws-ec2 inputs, resources and outputs">
+    <mxGraphModel grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="0" pageScale="1" pageWidth="1160" pageHeight="954" background="#FFFFFF" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="h0" parent="1" style="text;html=1;align=left;verticalAlign=bottom;strokeColor=none;fillColor=none;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=17;fontColor=#000000;" value="Inputs" vertex="1">
+          <mxGeometry height="26" width="340" x="40" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="h0-rule" parent="1" style="line;html=1;strokeWidth=2;strokeColor=#000000;fillColor=none;" value="" vertex="1">
+          <mxGeometry height="4" width="340" x="40" y="68" as="geometry" />
+        </mxCell>
+        <mxCell id="h1" parent="1" style="text;html=1;align=left;verticalAlign=bottom;strokeColor=none;fillColor=none;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=17;fontColor=#000000;" value="Resources created" vertex="1">
+          <mxGeometry height="26" width="320" x="480" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="h1-rule" parent="1" style="line;html=1;strokeWidth=2;strokeColor=#000000;fillColor=none;" value="" vertex="1">
+          <mxGeometry height="4" width="320" x="480" y="68" as="geometry" />
+        </mxCell>
+        <mxCell id="h2" parent="1" style="text;html=1;align=left;verticalAlign=bottom;strokeColor=none;fillColor=none;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=17;fontColor=#000000;" value="Outputs" vertex="1">
+          <mxGeometry height="26" width="220" x="900" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="h2-rule" parent="1" style="line;html=1;strokeWidth=2;strokeColor=#000000;fillColor=none;" value="" vertex="1">
+          <mxGeometry height="4" width="220" x="900" y="68" as="geometry" />
+        </mxCell>
+        <mxCell id="in-instance" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=6;whiteSpace=wrap;html=1;tfnd=list;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;fillColor=#FFFFFF;strokeColor=#C2C5CB;strokeWidth=1.2;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=13;fontColor=#000000;" value="&lt;b&gt;Instance&lt;/b&gt;&lt;br&gt;name&lt;br&gt;ami&lt;br&gt;ami_ssm_parameter&lt;br&gt;instance_type&lt;br&gt;key_name&lt;br&gt;user_data&lt;br&gt;metadata_options&lt;br&gt;create_spot_instance&lt;br&gt;ignore_ami_changes&lt;br&gt;+ 35 more" vertex="1">
+          <mxGeometry height="213" width="340" x="40" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="in-network" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=6;whiteSpace=wrap;html=1;tfnd=list;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;fillColor=#FFFFFF;strokeColor=#C2C5CB;strokeWidth=1.2;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=13;fontColor=#000000;" value="&lt;b&gt;Network&lt;/b&gt;&lt;br&gt;subnet_id&lt;br&gt;vpc_security_group_ids&lt;br&gt;associate_public_ip_address&lt;br&gt;create_security_group&lt;br&gt;security_group_ingress_rules&lt;br&gt;security_group_egress_rules&lt;br&gt;+ 15 more" vertex="1">
+          <mxGeometry height="162" width="340" x="40" y="353" as="geometry" />
+        </mxCell>
+        <mxCell id="in-storage" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=6;whiteSpace=wrap;html=1;tfnd=list;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;fillColor=#FFFFFF;strokeColor=#C2C5CB;strokeWidth=1.2;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=13;fontColor=#000000;" value="&lt;b&gt;Storage&lt;/b&gt;&lt;br&gt;root_block_device&lt;br&gt;ebs_volumes&lt;br&gt;ephemeral_block_device&lt;br&gt;ebs_optimized&lt;br&gt;volume_tags&lt;br&gt;enable_volume_tags" vertex="1">
+          <mxGeometry height="145" width="340" x="40" y="555" as="geometry" />
+        </mxCell>
+        <mxCell id="in-optional" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=6;whiteSpace=wrap;html=1;tfnd=list;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;fillColor=#FFFFFF;strokeColor=#C2C5CB;strokeWidth=1.2;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=13;fontColor=#000000;" value="&lt;b&gt;Optional add-ons&lt;/b&gt;&lt;br&gt;create_iam_instance_profile&lt;br&gt;iam_role_policies&lt;br&gt;create_eip&lt;br&gt;eip_domain&lt;br&gt;+ 7 more" vertex="1">
+          <mxGeometry height="128" width="340" x="40" y="740" as="geometry" />
+        </mxCell>
+        <mxCell id="res-instance" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=6;whiteSpace=wrap;html=1;tfnd=list;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;fillColor=#FFFFFF;strokeColor=#C2C5CB;strokeWidth=1.2;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=13;fontColor=#000000;" value="&lt;b&gt;EC2 instance (one of)&lt;/b&gt;&lt;br&gt;aws_instance.this&lt;br&gt;aws_instance.ignore_ami&lt;br&gt;aws_spot_instance_request.this&lt;br&gt;aws_ec2_tag.spot_instance" vertex="1">
+          <mxGeometry height="111" width="320" x="480" y="151" as="geometry" />
+        </mxCell>
+        <mxCell id="res-sg" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=6;whiteSpace=wrap;html=1;tfnd=list;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;fillColor=#FFFFFF;strokeColor=#C2C5CB;strokeWidth=1.2;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=13;fontColor=#000000;" value="&lt;b&gt;Security group (on by default)&lt;/b&gt;&lt;br&gt;aws_security_group.this&lt;br&gt;aws_vpc_security_group_ingress_rule&lt;br&gt;aws_vpc_security_group_egress_rule" vertex="1">
+          <mxGeometry height="94" width="320" x="480" y="387" as="geometry" />
+        </mxCell>
+        <mxCell id="res-ebs" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=6;whiteSpace=wrap;html=1;tfnd=list;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;fillColor=#FFFFFF;strokeColor=#C2C5CB;strokeWidth=1.2;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=13;fontColor=#000000;" value="&lt;b&gt;EBS volumes (optional)&lt;/b&gt;&lt;br&gt;aws_ebs_volume.this&lt;br&gt;aws_volume_attachment.this" vertex="1">
+          <mxGeometry height="77" width="320" x="480" y="589" as="geometry" />
+        </mxCell>
+        <mxCell id="res-iam" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=6;whiteSpace=wrap;html=1;tfnd=list;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;fillColor=#FFFFFF;strokeColor=#C2C5CB;strokeWidth=1.2;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=13;fontColor=#000000;" value="&lt;b&gt;IAM instance profile (optional)&lt;/b&gt;&lt;br&gt;aws_iam_role.this&lt;br&gt;aws_iam_role_policy_attachment.this&lt;br&gt;aws_iam_instance_profile.this" vertex="1">
+          <mxGeometry height="94" width="320" x="480" y="740" as="geometry" />
+        </mxCell>
+        <mxCell id="res-eip" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=6;whiteSpace=wrap;html=1;tfnd=list;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;fillColor=#FFFFFF;strokeColor=#C2C5CB;strokeWidth=1.2;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=13;fontColor=#000000;" value="&lt;b&gt;Elastic IP (optional)&lt;/b&gt;&lt;br&gt;aws_eip.this" vertex="1">
+          <mxGeometry height="60" width="320" x="480" y="854" as="geometry" />
+        </mxCell>
+        <mxCell id="out-id" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#C2C5CB;strokeWidth=1.2;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=14;fontColor=#000000;" value="id" vertex="1">
+          <mxGeometry height="30" width="220" x="900" y="132" as="geometry" />
+        </mxCell>
+        <mxCell id="e-out-id" edge="1" parent="1" source="res-instance" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=7;startArrow=oval;startFill=0;startSize=7;strokeColor=#3B3D45;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="out-id" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="out-arn" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#C2C5CB;strokeWidth=1.2;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=14;fontColor=#000000;" value="arn" vertex="1">
+          <mxGeometry height="30" width="220" x="900" y="172" as="geometry" />
+        </mxCell>
+        <mxCell id="e-out-arn" edge="1" parent="1" source="res-instance" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=7;startArrow=oval;startFill=0;startSize=7;strokeColor=#3B3D45;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="out-arn" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="out-private-ip" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#C2C5CB;strokeWidth=1.2;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=14;fontColor=#000000;" value="private_ip" vertex="1">
+          <mxGeometry height="30" width="220" x="900" y="212" as="geometry" />
+        </mxCell>
+        <mxCell id="e-out-private-ip" edge="1" parent="1" source="res-instance" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=7;startArrow=oval;startFill=0;startSize=7;strokeColor=#3B3D45;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="out-private-ip" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="out-public-ip" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#C2C5CB;strokeWidth=1.2;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=14;fontColor=#000000;" value="public_ip" vertex="1">
+          <mxGeometry height="30" width="220" x="900" y="252" as="geometry" />
+        </mxCell>
+        <mxCell id="e-out-public-ip" edge="1" parent="1" source="res-instance" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=7;startArrow=oval;startFill=0;startSize=7;strokeColor=#3B3D45;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="out-public-ip" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="out-security-group-id" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#C2C5CB;strokeWidth=1.2;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=14;fontColor=#000000;" value="security_group_id" vertex="1">
+          <mxGeometry height="30" width="220" x="900" y="419" as="geometry" />
+        </mxCell>
+        <mxCell id="e-out-security-group-id" edge="1" parent="1" source="res-sg" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=7;startArrow=oval;startFill=0;startSize=7;strokeColor=#3B3D45;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="out-security-group-id" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="out-ebs-volumes" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#C2C5CB;strokeWidth=1.2;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=14;fontColor=#000000;" value="ebs_volumes" vertex="1">
+          <mxGeometry height="30" width="220" x="900" y="612" as="geometry" />
+        </mxCell>
+        <mxCell id="e-out-ebs-volumes" edge="1" parent="1" source="res-ebs" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=7;startArrow=oval;startFill=0;startSize=7;strokeColor=#3B3D45;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="out-ebs-volumes" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="out-iam-role-arn" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#C2C5CB;strokeWidth=1.2;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=14;fontColor=#000000;" value="iam_role_arn" vertex="1">
+          <mxGeometry height="30" width="220" x="900" y="752" as="geometry" />
+        </mxCell>
+        <mxCell id="e-out-iam-role-arn" edge="1" parent="1" source="res-iam" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=7;startArrow=oval;startFill=0;startSize=7;strokeColor=#3B3D45;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="out-iam-role-arn" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="out-iam-instance-profile-arn" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#C2C5CB;strokeWidth=1.2;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=14;fontColor=#000000;" value="iam_instance_profile_arn" vertex="1">
+          <mxGeometry height="30" width="220" x="900" y="792" as="geometry" />
+        </mxCell>
+        <mxCell id="e-out-iam-instance-profile-arn" edge="1" parent="1" source="res-iam" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=7;startArrow=oval;startFill=0;startSize=7;strokeColor=#3B3D45;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="out-iam-instance-profile-arn" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="out-more" parent="1" style="text;html=1;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=13;fontColor=#656A76;" value="+22 more outputs" vertex="1">
+          <mxGeometry height="30" width="220" x="900" y="662" as="geometry" />
+        </mxCell>
+        <mxCell id="e-in-instance" edge="1" parent="1" source="in-instance" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=7;startArrow=oval;startFill=0;startSize=7;strokeColor=#3B3D45;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="res-instance" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-in-network" edge="1" parent="1" source="in-network" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=7;startArrow=oval;startFill=0;startSize=7;strokeColor=#3B3D45;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="res-sg" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-in-storage" edge="1" parent="1" source="in-storage" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=7;startArrow=oval;startFill=0;startSize=7;strokeColor=#3B3D45;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="res-ebs" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-in-addons-iam" edge="1" parent="1" source="in-optional" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=7;startArrow=oval;startFill=0;startSize=7;strokeColor=#3B3D45;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="res-iam" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-in-addons-eip" edge="1" parent="1" source="in-optional" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=7;startArrow=oval;startFill=0;startSize=7;strokeColor=#3B3D45;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="res-eip" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
