@@ -78,7 +78,7 @@
           <mxGeometry x="150" y="-10" width="20" height="20" as="geometry"/>
         </mxCell>
         <mxCell id="b2" value="2" style="ellipse;aspect=fixed;html=1;fillColor=#000000;strokeColor=none;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=12;fontStyle=1;fontColor=#FFFFFF;" vertex="1" parent="1">
-          <mxGeometry x="320" y="170" width="20" height="20" as="geometry"/>
+          <mxGeometry x="345" y="168" width="20" height="20" as="geometry"/>
         </mxCell>
         <mxCell id="b3" value="3" style="ellipse;aspect=fixed;html=1;fillColor=#000000;strokeColor=none;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=12;fontStyle=1;fontColor=#FFFFFF;" vertex="1" parent="1">
           <mxGeometry x="660" y="170" width="20" height="20" as="geometry"/>

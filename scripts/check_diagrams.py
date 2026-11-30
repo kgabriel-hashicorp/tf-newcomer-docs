@@ -30,6 +30,7 @@ MAX_LABEL_WORDS, MAX_LABEL_CHARS = 3, 24
 MAX_CONTAINER_WORDS, MAX_CONTAINER_CHARS = 4, 32
 MAX_LIST_LINES, MAX_LIST_LINE_CHARS = 12, 40
 DRAWIO_MAX_COMPONENTS, DRAWIO_MAX_EDGES, DRAWIO_MAX_BOUNDARIES, DRAWIO_MAX_BADGES = 12, 14, 3, 10
+MIN_BADGE_GAP = 40  # px between badge centres
 # Module figure (has tfnd=list boxes): <= 4 input groups + 6 resources + 8 outputs, no boundaries, no badges.
 MODULE_MAX_COMPONENTS, MODULE_MAX_EDGES = 18, 14
 FLOW_MAX_NODES = 9
@@ -252,6 +253,26 @@ def check_model(r, where, model, palette):
         r.warn(where, f"badge numbers repeated: {extra} (fine only if one step is drawn twice)")
     if nums[-1] > DRAWIO_MAX_BADGES:
         r.warn(where, f"{nums[-1]} steps (budget {DRAWIO_MAX_BADGES}); split the figure")
+
+    def centre(cid):
+        x = y = 0.0
+        g = by_id[cid].find("mxGeometry")
+        w = float(g.get("width", 0)) if g is not None else 0
+        h = float(g.get("height", 0)) if g is not None else 0
+        while cid not in ("0", "1", None) and cid in by_id:
+            g = by_id[cid].find("mxGeometry")
+            if g is not None:
+                x += float(g.get("x", 0))
+                y += float(g.get("y", 0))
+            cid = by_id[cid].get("parent")
+        return x + w / 2, y + h / 2
+
+    pos = [(n, centre(cid)) for n, cid in badges]
+    for i, (n1, (x1, y1)) in enumerate(pos):
+        for n2, (x2, y2) in pos[i + 1:]:
+            d = ((x1 - x2) ** 2 + (y1 - y2) ** 2) ** 0.5
+            if d < MIN_BADGE_GAP:
+                r.warn(where, f"badges {n1} and {n2} are {d:.0f} px apart (keep at least {MIN_BADGE_GAP} px); the reader can't tell which connector each belongs to")
     return nums[-1]
 
 

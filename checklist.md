@@ -14,6 +14,8 @@ Run `scripts/check_diagrams.py` first, then go through every item below. An item
 - [ ] The doc reads module outputs as `module.<name>.<output>`, and never tells readers that `terraform output` shows a module's outputs.
 - [ ] The doc doesn't link any example caller that `module_inventory.py` reported as `BROKEN`, and the author has been told about each one.
 - [ ] Every HCL block passed `terraform init -backend=false`, `validate` and `fmt -check`, or the delivery note says Terraform wasn't available.
+- [ ] If the module has `precondition`, `postcondition` or `check` blocks, every block that calls it also passed a mocked `terraform test` plan.
+- [ ] Workflow: each system's behaviour (who logs in, token claims, defaults, renewal) matches its developer.hashicorp.com page, and the doc doesn't claim more than the page says.
 
 ## Reader path
 
@@ -23,7 +25,7 @@ Run `scripts/check_diagrams.py` first, then go through every item below. An item
 - [ ] Every command block runs as written, apart from placeholders that are explained right after it.
 - [ ] Authentication gets one generic sentence (or the detail the author asked for), with no credentials.
 - [ ] If the subject holds data, the doc says what removing it deletes.
-- [ ] Existing docs were handled the way the author chose (overwrite, merge or alongside). Nothing uncommitted was overwritten without asking.
+- [ ] Existing docs were handled the way the author chose (overwrite, merge or alongside). Nothing uncommitted was overwritten without asking. In a merge, the checker ran only on the files the skill wrote or changed.
 - [ ] For readers new to Terraform only: prerequisites come with commands that check them, each changing command is followed by its expected output, and Troubleshooting quotes exact error text. In a workflow doc, Troubleshooting has at least one entry per trust boundary.
 
 ## Doc and diagram are one artifact
@@ -39,6 +41,7 @@ Run `scripts/check_diagrams.py` first, then go through every item below. An item
 - [ ] Purple is used only for HCP Terraform or Terraform Enterprise features.
 - [ ] Each diagram is within its budget in `diagrams/style-tokens.md`, or was split. Every cut is in the fidelity ledger.
 - [ ] Labels are one to three words, verbs appear only on connectors, and there are no sentences. Module-figure list boxes are the only place lists are allowed.
+- [ ] No two connectors cross, and badge centres are at least 40 px apart.
 - [ ] No connector runs through a component or a label. Check by opening the file in draw.io or viewing the exported SVG. If you couldn't render it, mark this item unverified.
 - [ ] Flow reads in one direction (left to right by default), and nothing touches the canvas edge.
 - [ ] Remove test: no node, connector or label could be removed without the reader losing something.

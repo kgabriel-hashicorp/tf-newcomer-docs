@@ -55,7 +55,7 @@ From `terraform-docs` it takes the requirements and the **counts** of variables,
 
 Then read the code the script points at: what each resource does and when it's created, and the defaults that change behaviour. Quote every number in the doc and in the interview from the script's output or another command (`grep -c`), never from an estimate.
 
-For a workflow, also list every auth method, role, policy, secrets engine, mount path, workspace, variable set and environment variable it depends on, along with the file that defines each one.
+For a workflow, also list every auth method, role, policy, secrets engine, mount path, workspace, variable set and environment variable it depends on, along with the file that defines each one. Then, before writing, read the developer.hashicorp.com page for each system's part (for example HCP Terraform dynamic credentials, the Vault auth method and the secrets engine). Take from them who performs each step, the defaults, and what renews or expires, and use their wording where it's precise. Workflow details from memory tend to overclaim.
 
 Record where each fact came from (`file:line`). Every fact the doc states must trace back to the repo, to the author, or to developer.hashicorp.com. If you can't find a source, the fact goes on the open-questions list instead.
 
@@ -106,8 +106,10 @@ Every label in every diagram uses the exact names from the doc. Nothing appears 
    python3 <skill-dir>/scripts/check_diagrams.py <output-dir>
    ```
 
-   Fix every `ERROR`, and fix or justify every `WARN`.
-2. If `terraform` is installed, check every HCL block in the doc. Copy each block into an empty folder, add a `terraform`/`required_providers` block if it has none, and point any relative `source` at the module. Then run `terraform init -backend=false`, `terraform validate` and `terraform fmt -check`. Each must pass. Delete the folder afterwards.
+   Fix every `ERROR`, and fix or justify every `WARN`. When merging into existing docs, pass only the files you wrote or changed (the doc and its figures), not the whole folder. Leave existing figures as they are, and mention their warnings to the author in the delivery note.
+2. If `terraform` is installed, check every HCL block in the doc. Copy each block into an empty folder, add a `terraform`/`required_providers` block if it has none, and point any relative `source` at the module. Then run `terraform init -backend=false`, `terraform validate` and `terraform fmt -check`. Each must pass.
+
+   `validate` doesn't evaluate `precondition`, `postcondition` or `check` blocks. If the module has any (`grep -nE 'precondition|postcondition|check "' <module-dir>/*.tf`), also plan each block that calls the module. In the same folder, add a `.tftest.hcl` file with a `mock_provider` for each provider, an `override_data` for each data source the module reads, and one `run` block with `command = plan`. Then run `terraform test`. It must pass, apart from `check` warnings the doc describes. Delete the folder afterwards.
 3. Work through `checklist.md` item by item.
 
 Done when the checker exits 0, every HCL block validates (or Terraform isn't installed and you say so), and every checklist item passes. Report any item you couldn't verify as unverified, not as passed.

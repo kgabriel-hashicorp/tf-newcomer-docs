@@ -34,9 +34,12 @@ tf-newcomer-docs/
   examples/
     tfc-vault-aws.drawio (worked figure; also the checker's known-good fixture)
     tfc-vault-aws.md     (matching step list + Mermaid sequence)
+  tests/
+    test_module_inventory.py (regression test for scripts/module_inventory.py)
+    fixture-module/      (small module the test reads)
 ```
 
-Diagram style: HVD palette (from the hvd-diagram skill) is the default. `diagrams/style-tokens.md` is the single source of truth; the checker reads its hex values. Keep `python3 scripts/check_diagrams.py examples diagrams` at 0 errors, 0 warnings.
+Diagram style: HVD palette (from the hvd-diagram skill) is the default. `diagrams/style-tokens.md` is the single source of truth; the checker reads its hex values. Keep `python3 scripts/check_diagrams.py examples diagrams` at 0 errors, 0 warnings, and `python3 tests/test_module_inventory.py` passing.
 
 Naming rules:
 - Folder name and the `name:` field in SKILL.md must match exactly: `tf-newcomer-docs`.
