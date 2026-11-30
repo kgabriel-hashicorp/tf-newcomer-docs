@@ -10,7 +10,7 @@ If step 2 found exposed secrets (credentials in `.tf` defaults, committed state 
 2. **Authentication.** How does Terraform authenticate to each provider in real use (environment variables, an HCP Terraform workspace with dynamic credentials, an OIDC/JWT role, CI secrets)? Default: describe it generically in one sentence and show no credentials. Ask whether the doc should show the real mechanism or just the fact that authentication happens.
 3. **Existing docs** (only if step 1 found any). Overwrite, merge into the existing structure, or write alongside under a new name? Default: merge, which keeps the author's structure and wording and fixes only what the code proves wrong or missing. Say whether the existing files are committed. Uncommitted files can't be recovered once overwritten.
 4. **Success signal.** How does the reader know it worked? Default: the module's most user-facing output, plus one CLI command that uses the result.
-5. **Output location.** Default: `README.md` next to the module, with the figure in `diagrams/`. For a workflow, `docs/<workflow>.md` linked from the README.
+5. **Output location.** Default: `README.md` next to the module, with the figure in `diagrams/`. For a workflow, `docs/<workflow>.md` linked from the README. For a workflow across several repos, default to the repo that holds the trust setup (the auth method), with a "Part of" link from each other repo's README. A separate docs repo suits pieces owned by several teams with no natural home.
 
 ## Modules: ask when the repo doesn't say
 
@@ -22,6 +22,9 @@ If step 2 found exposed secrets (credentials in `.tf` defaults, committed state 
 - Are there known gotchas: quotas, merged defaults, a manual step before or after `apply`?
 
 ## Workflows: ask when the repo doesn't say
+
+- **Locations** (only if the inventory found names with no definition, or the author named fewer repos than there are systems). Which repos and folders create the rest? Name each missing piece, and the search you ran for it.
+- **Duplicates** (only if the inventory reported any). Which definition is the real one? Default: describe the one in the repo that owns that system, and tell the author to remove the other.
 
 - **Systems in play** and who owns each one. For example: the platform team owns Vault, the app team owns the workspace.
 - **Trust direction.** Which system proves its identity to which, and with what (a JWT/OIDC workload identity token, AppRole, a static token)? What claims are bound (organization, project, workspace, run phase)?

@@ -31,15 +31,20 @@ tf-newcomer-docs/
   CONTEXT.example.md     (optional domain/client info; skill never assumes it exists)
   scripts/
     check_diagrams.py    (stdlib-only validator for .drawio files and Mermaid blocks)
+    module_inventory.py  (module inventory through terraform-docs)
+    workflow_inventory.py (workflow inventory across roots and repos)
   examples/
     tfc-vault-aws.drawio (worked figure; also the checker's known-good fixture)
     tfc-vault-aws.md     (matching step list + Mermaid sequence)
+    overview-setup-run.drawio (overview: setup row by owner + badged run row)
   tests/
     test_module_inventory.py (regression test for scripts/module_inventory.py)
     fixture-module/      (small module the test reads)
+    test_workflow_inventory.py (regression test for scripts/workflow_inventory.py)
+    fixture-workflow/    (two small repos the test reads)
 ```
 
-Diagram style: HVD palette (from the hvd-diagram skill) is the default. `diagrams/style-tokens.md` is the single source of truth; the checker reads its hex values. Keep `python3 scripts/check_diagrams.py examples diagrams` at 0 errors, 0 warnings, and `python3 tests/test_module_inventory.py` passing.
+Diagram style: HVD palette (from the hvd-diagram skill) is the default. `diagrams/style-tokens.md` is the single source of truth; the checker reads its hex values. Keep `python3 scripts/check_diagrams.py examples diagrams` at 0 errors, 0 warnings, and both `tests/test_*.py` passing.
 
 Naming rules:
 - Folder name and the `name:` field in SKILL.md must match exactly: `tf-newcomer-docs`.

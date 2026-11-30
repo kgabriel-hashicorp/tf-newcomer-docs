@@ -1,0 +1,338 @@
+#!/usr/bin/env python3
+"""Inventory a workflow spread across Terraform roots and repos, for tf-newcomer-docs (SKILL.md step 2).
+
+Usage:
+  workflow_inventory.py <path> [<path> ...] [--include-examples]
+
+Each path is a repo or a folder in one. The script finds every Terraform root under each path
+(a folder with a `cloud`/`backend` block or a `provider` block), and prints:
+  - per root: its HCP Terraform workspace (`cloud { workspaces }`), its Vault provider namespaces,
+    its module calls, and the Vault, HCP Terraform and AWS IAM objects it defines, by file:line
+  - DUPLICATE: the same object (mount, role, policy, namespace, IAM role/user, variable set)
+    defined in more than one place. Each apply would overwrite the other's settings
+  - NO DEFINITION: a role whose mount, or a module whose auth mount, isn't defined in any of
+    the paths given. It's either in a repo you didn't pass, or missing
+  - unresolved values (locals, expressions) to check by hand
+  - exposed-secret candidates and state/tfvars files, by file and line, never the value
+
+Folders that are only modules (no provider, cloud or backend block) are listed but not inventoried,
+because their names come from variables. Folders named examples, _examples, test, tests or
+fixtures are skipped unless --include-examples is set.
+
+Values: a quoted literal is used as is. `var.x` resolves to the variable's literal default in the
+same root, shown as `value (default)`. Anything else prints as `?<expression>`. A Vault namespace is
+the provider's namespace joined with the resource's own `namespace`. `<unset>` means neither is set,
+so the namespace comes from VAULT_NAMESPACE or the login token at run time.
+"""
+import argparse
+import re
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from module_inventory import SECRET_PATTERNS  # noqa: E402
+
+SKIP_DIRS = {".terraform", ".git", "node_modules"}
+EXAMPLE_DIRS = {"examples", "_examples", "test", "tests", "fixtures"}
+TOP = re.compile(r'^(resource|data|module|provider|variable|locals|terraform|output|check|removed|import|moved)\b([^{\n]*)\{\s*$', re.M)
+HEREDOC = re.compile(r"<<-?\s*([A-Z_]+)\s*$")
+UNSET = "<unset>"
+
+
+def read(p):
+    try:
+        return p.read_text(encoding="utf-8")
+    except (UnicodeDecodeError, OSError):
+        return ""
+
+
+def blocks(text):
+    """Yield (kind, labels, body, line) for each top-level block. A block ends at the first line that is exactly '}'."""
+    for m in TOP.finditer(text):
+        end = re.search(r"^\}\s*$", text[m.end():], re.M)
+        body = text[m.end(): m.end() + (end.start() if end else len(text))]
+        yield m.group(1), re.findall(r'"([^"]+)"', m.group(2)), body, text.count("\n", 0, m.start()) + 1
+
+
+def attrs(body):
+    """Attributes at the block's own level (depth 1), whatever their indentation. Skips heredocs and nested blocks."""
+    out, depth, heredoc = {}, 0, None
+    for line in body.splitlines():
+        if heredoc:
+            if line.strip() == heredoc:
+                heredoc = None
+            continue
+        if depth == 0:
+            m = re.match(r"^\s*([A-Za-z_][\w-]*)\s*=\s*(.+?)\s*$", line)
+            if m and m.group(1) not in out:
+                out[m.group(1)] = re.sub(r'\s+(#|//).*$', "", m.group(2)) if '"' not in m.group(2).split("#")[-1] else m.group(2)
+        h = HEREDOC.search(line)
+        if h:
+            heredoc = h.group(1)
+            continue
+        depth += line.count("{") - line.count("}")
+        depth = max(depth, 0)
+    return out
+
+
+def nested(body, name):
+    """Body of the first nested block called name, matched by braces."""
+    m = re.search(r"^\s*%s\s*\{" % name, body, re.M)
+    if not m:
+        return ""
+    depth, i = 1, m.end()
+    while i < len(body) and depth:
+        depth += {"{": 1, "}": -1}.get(body[i], 0)
+        i += 1
+    return body[m.end(): i - 1]
+
+
+class Root:
+    def __init__(self, path, label, files):
+        self.path, self.label = path, label
+        self.blocks = []  # (kind, labels, body, file, line)
+        for f in files:
+            for kind, labels, body, line in blocks(read(f)):
+                self.blocks.append((kind, labels, body, f, line))
+        self.defaults = {}  # variable -> its default expression; variables with no default are left out
+        for kind, labels, body, _, _ in self.blocks:
+            if kind == "variable" and labels and "default" in attrs(body):
+                self.defaults[labels[0]] = attrs(body)["default"]
+
+    def is_root(self):
+        if any(k == "provider" for k, *_ in self.blocks):
+            return True
+        return any(k == "terraform" and re.search(r"^\s*(cloud|backend)\b", b, re.M) for k, _, b, _, _ in self.blocks)
+
+    def value(self, expr):
+        """(value, note). value is a string, None for null/unset, or '?<expr>' when unresolved."""
+        if expr is None:
+            return None, ""
+        e = expr.strip().rstrip(",")
+        m = re.fullmatch(r'"([^"$]*)"', e)
+        if m:
+            return m.group(1), ""
+        if e == "null":
+            return None, ""
+        m = re.fullmatch(r"var\.(\w+)", e)
+        if m and m.group(1) in self.defaults:
+            v, _ = self.value(self.defaults[m.group(1)])
+            if v is None or not v.startswith("?"):
+                return v, " (default)"
+        lits = set(re.findall(r'"([^"$]*)"', e))
+        short = e if len(e) <= 40 else e[:37] + "..."
+        if len(lits) == 1:
+            return "~" + lits.pop(), f" (guessed from {short})"
+        return "?" + short, ""
+
+
+def likely(v):
+    """A guessed value (~x) counts as x when comparing."""
+    return v[1:] if isinstance(v, str) and v.startswith("~") else v
+
+
+def join_ns(*parts):
+    vals = [p for p in parts if p is not None]
+    if any(p.startswith("?") for p in vals):
+        return "?" + "/".join(p.lstrip("?") for p in vals)
+    guess = any(p.startswith("~") for p in vals)
+    vals = [likely(p).strip("/") for p in vals if likely(p).strip("/")]
+    return ("~" if guess else "") + "/".join(vals) if vals else UNSET
+
+
+def find_roots(base, include_examples):
+    dirs = defaultdict(list)
+    for f in sorted(base.rglob("*.tf")):
+        rel = f.relative_to(base).parts[:-1]
+        if any(p in SKIP_DIRS for p in rel):
+            continue
+        if not include_examples and any(p in EXAMPLE_DIRS for p in rel):
+            continue
+        dirs[f.parent].append(f)
+    return dirs
+
+
+def inventory(root):
+    """Return (workspace, provider_ns, modules, objects, refs, unresolved). Objects: (kind, key, ns, detail, file, line)."""
+    provider_ns, ws = {}, None
+    for kind, labels, body, f, line in root.blocks:
+        if kind == "provider" and labels and labels[0] == "vault":
+            a = attrs(body)
+            alias = root.value(a.get("alias"))[0] or ""
+            provider_ns[alias] = root.value(a.get("namespace"))[0]
+        if kind == "terraform":
+            cloud = nested(body, "cloud")
+            if cloud:
+                a, w = attrs(cloud), attrs(nested(cloud, "workspaces"))
+                ws = " / ".join(x for x in (root.value(a.get("organization"))[0], root.value(w.get("project"))[0],
+                                            root.value(w.get("name"))[0] or root.value(w.get("tags"))[0]) if x)
+
+    objects, refs, modules, unresolved = [], [], [], []
+
+    def ns_of(a, body):
+        alias = ""
+        m = re.search(r"\bvault\.(\w+)", a.get("provider", "")) or re.search(r"\bvault\s*=\s*vault\.(\w+)", body)
+        if m:
+            alias = m.group(1)
+        pns = provider_ns.get(alias)
+        return join_ns(pns, root.value(a.get("namespace"))[0])
+
+    def val(a, key, default=None):
+        v, note = root.value(a.get(key)) if key in a else (default, " (provider default)" if default else "")
+        return v, note
+
+    for kind, labels, body, f, line in root.blocks:
+        a = attrs(body)
+        where = (f, line)
+        if kind == "module" and labels:
+            src, _ = root.value(a.get("source"))
+            ver, _ = root.value(a.get("version"))
+            ids = {k: root.value(a[k])[0] for k in ("namespace", "path", "jwt_auth_path", "backend", "role_name",
+                                                     "tfc_project_name", "tfc_variable_set_name", "tfc_variable_set_label") if k in a}
+            ns = ns_of(a, body)
+            modules.append((labels[0], src, ver, ns, ids, where))
+            mount = ids.get("jwt_auth_path") or ids.get("path")
+            if mount:
+                objects.append(("mount", mount, ns, f"via module {labels[0]}", *where))
+            if ids.get("role_name"):
+                objects.append(("role", f"{mount or '?'}/{ids['role_name']}", ns, f"via module {labels[0]}", *where))
+            continue
+        if kind != "resource" or len(labels) < 2:
+            continue
+        rtype, rname = labels
+        if rtype.startswith("vault_"):
+            ns = ns_of(a, body)
+            if rtype == "vault_mount" or rtype.endswith("_secret_backend") or rtype.endswith("_auth_backend"):
+                default = "jwt" if rtype == "vault_jwt_auth_backend" else \
+                    root.value(a.get("type"))[0] if rtype == "vault_auth_backend" else \
+                    rtype[len("vault_"):-len("_secret_backend")] if rtype.endswith("_secret_backend") else None
+                path, note = val(a, "path", default)
+                objects.append(("mount", path, ns, f"{rtype}.{rname}{note}", *where))
+            elif rtype.endswith("_role") and "backend" in a:
+                backend, n1 = root.value(a["backend"])
+                name, n2 = root.value(a.get("name") or a.get("role_name"))
+                extra = ""
+                if "credential_type" in a:
+                    extra = f", {root.value(a['credential_type'])[0]}"
+                for ttl in ("default_sts_ttl", "token_ttl"):
+                    if ttl in a:
+                        extra += f", {ttl} {a[ttl]}"
+                objects.append(("role", f"{backend}/{name}", ns, f"{rtype}.{rname}{n1 or n2}{extra}", *where))
+                refs.append(("mount", backend, ns, f"{rtype}.{rname}", *where))
+            elif rtype == "vault_policy":
+                objects.append(("policy", root.value(a.get("name"))[0], ns, f"{rtype}.{rname}", *where))
+            elif rtype == "vault_namespace":
+                objects.append(("namespace", join_ns(ns if ns != UNSET else None, root.value(a.get("path"))[0]), ns, f"{rtype}.{rname}", *where))
+        elif rtype in ("aws_iam_role", "aws_iam_user"):
+            objects.append((rtype[4:], root.value(a.get("name"))[0], "", f"{rtype}.{rname}", *where))
+        elif rtype == "tfe_variable_set":
+            objects.append(("variable set", root.value(a.get("name"))[0], "", f"{rtype}.{rname}", *where))
+        elif rtype == "tfe_variable":
+            key, _ = root.value(a.get("key"))
+            if key and key.startswith("TFC_"):
+                v, _ = root.value(a.get("value"))
+                objects.append(("env var", key, "", f"= {v}", *where))
+    for o in objects:
+        for part in (o[1], o[2]):
+            if isinstance(part, str) and part.startswith("?"):
+                unresolved.append(o)
+                break
+    return ws, provider_ns, modules, objects, refs, unresolved
+
+
+def same_ns(a, b):
+    a, b = likely(a), likely(b)
+    return a == b or UNSET in (a, b) or a.startswith("?") or b.startswith("?")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("paths", nargs="+")
+    ap.add_argument("--include-examples", action="store_true")
+    a = ap.parse_args()
+
+    roots, modules_only, secrets = [], [], []
+    for p in map(Path, a.paths):
+        base = p.resolve()
+        if not base.is_dir():
+            sys.exit(f"not a folder: {p}")
+        for d, files in find_roots(base, a.include_examples).items():
+            top = next((q for q in [d, *d.parents] if (q / ".git").exists()), base.parent)
+            label = str(d.relative_to(top.parent))
+            r = Root(d, label, files)
+            (roots if r.is_root() else modules_only).append(r)
+        for f in sorted(base.rglob("*")):
+            rel = f.relative_to(base).parts
+            if any(x in SKIP_DIRS for x in rel) or not f.is_file():
+                continue
+            if f.suffix in (".tfstate", ".tfvars") or f.name.endswith(".tfstate.backup"):
+                secrets.append((f, 0, f"{f.suffix} file (may hold secrets; shouldn't be committed)"))
+            elif f.suffix == ".tf":
+                text = read(f)
+                for rx, kind in SECRET_PATTERNS:
+                    for m in rx.finditer(text):
+                        secrets.append((f, text.count("\n", 0, m.start()) + 1, kind))
+
+    all_objects, all_refs, all_unresolved = [], [], []
+    print(f"== Roots ({len(roots)})")
+    for r in roots:
+        ws, pns, mods, objs, refs, unres = inventory(r)
+        print(f"\n-- {r.label}")
+        print(f"   workspace: {ws or 'none (no cloud block)'}")
+        if pns:
+            print("   vault provider namespace: " + ", ".join(f"{k or 'default'}={v if v is not None else UNSET}" for k, v in pns.items()))
+        for name, src, ver, ns, ids, (f, line) in mods:
+            print(f"   module {name}: {src}{' ' + ver if ver else ''}  ns={ns}  " + " ".join(f"{k}={v}" for k, v in ids.items()) + f"  [{f.name}:{line}]")
+        for kind, key, ns, detail, f, line in objs:
+            print(f"   {kind:12} {key}{'  ns=' + ns if ns else ''}  {detail}  [{f.name}:{line}]")
+        all_objects += [(r, o) for o in objs]
+        all_refs += [(r, x) for x in refs]
+        all_unresolved += [(r, u) for u in unres]
+
+    if modules_only:
+        print(f"\n== Module folders, not inventoried ({len(modules_only)}): " + ", ".join(m.label for m in modules_only))
+
+    print("\n== DUPLICATE (defined in more than one place)")
+    groups = defaultdict(list)
+    for r, o in all_objects:
+        if o[0] != "env var":
+            groups[(o[0], o[1])].append((r, o))
+    dupes = 0
+    for (kind, key), items in sorted(groups.items(), key=lambda kv: (kv[0][0], str(kv[0][1]))):
+        clash = [(r, o) for i, (r, o) in enumerate(items) for r2, o2 in items[:i] + items[i + 1:] if same_ns(o[2], o2[2])]
+        if len({id(o) for _, o in clash}) > 1:
+            dupes += 1
+            exact = len({likely(o[2]) for _, o in items}) == 1 and not any(str(o[2]).startswith(("?", "~")) or o[2] == UNSET for _, o in items)
+            print(f"{'DUPLICATE' if exact else 'POSSIBLE DUPLICATE'}: {kind} {key}")
+            for r, o in items:
+                print(f"   {r.label}: ns={o[2] or '-'}  {o[3]}  [{o[4].name}:{o[5]}]")
+    if not dupes:
+        print("none found")
+
+    print("\n== NO DEFINITION in the paths given (in another repo, or missing)")
+    mounts = [(o[1], o[2]) for _, o in all_objects if o[0] == "mount"]
+    missing = 0
+    for r, (kind, key, ns, detail, f, line) in all_refs:
+        if key and not key.startswith("?") and not any(m == key and same_ns(mns, ns) for m, mns in mounts):
+            missing += 1
+            print(f"{kind} {key} (ns={ns}) used by {detail} in {r.label} [{f.name}:{line}]")
+    if not missing:
+        print("none found")
+
+    print("\n== Unresolved values (check by hand)")
+    for r, (kind, key, ns, detail, f, line) in all_unresolved:
+        print(f"{r.label}: {kind} {key} ns={ns}  {detail}  [{f.name}:{line}]")
+    if not all_unresolved:
+        print("none")
+
+    print("\n== Exposed secrets (values never printed)")
+    for f, line, kind in secrets:
+        print(f"{f}{':' + str(line) if line else ''}  {kind}")
+    if not secrets:
+        print("none found")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

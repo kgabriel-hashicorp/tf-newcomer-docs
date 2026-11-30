@@ -31,7 +31,7 @@ Give more context up front to shorten the interview, for example: "Write a READM
 ### What you get
 
 - **For a module:** a short `README.md` covering what it does and its gotchas, then a draw.io inputs → resources → outputs figure, What it creates, Usage, inputs with no effect yet (if any), and Requirements, Inputs and Outputs tables. If the reader has never run Terraform, it also gets a Terraform primer, a step-by-step quickstart and troubleshooting.
-- **For a workflow:** `docs/<workflow>.md`, with a Mermaid sequence diagram and a draw.io architecture figure in `docs/diagrams/`, both numbered to match the doc's steps.
+- **For a workflow:** `docs/<workflow>.md`, with a Mermaid sequence diagram and a draw.io architecture figure in `docs/diagrams/`, both numbered to match the doc's steps. When the workflow is built by several repos, name them all in the request ("…from `vault-config/admin`, `vault-config/na/secrets-engines` and `aws-creds`"). The doc then shows where each piece lives and the setup order, and the figure shows who sets up what.
 - **Figures as `.drawio.svg`:** one file that GitHub displays and that reopens in draw.io for editing. This needs the draw.io desktop app. Without it you get a `.drawio` file and a link, and the delivery note says the export was skipped.
 
 If you edit a figure by hand, that file becomes the source of truth. The skill asks before regenerating it.
@@ -46,9 +46,10 @@ If you edit a figure by hand, that file becomes the source of truth. The skill a
 | `interview-questions.md` | What to ask the author, with defaults |
 | `checklist.md` | Pre-delivery checks |
 | `scripts/module_inventory.py` | Module inventory: reads the module with `terraform-docs`, then adds unused inputs, example callers, secret candidates, short-type reference tables and figure group counts |
+| `scripts/workflow_inventory.py` | Workflow inventory across roots and repos: what each root creates, plus duplicates and names nothing defines |
 | `scripts/check_diagrams.py` | Validator for `.drawio` and `.drawio.svg` files and Mermaid blocks (Python 3, stdlib only) |
-| `examples/` | Two worked module figures (small and large), plus a TFC → Vault → AWS figure with its matching step list |
-| `tests/` | Regression test for `module_inventory.py` (`python3 tests/test_module_inventory.py`) |
+| `examples/` | Two worked module figures (small and large), a TFC → Vault → AWS figure with its matching step list, and an overview figure that adds who sets each piece up |
+| `tests/` | Regression tests for both inventory scripts (`python3 tests/test_module_inventory.py`, `python3 tests/test_workflow_inventory.py`) |
 
 ## Required tools
 

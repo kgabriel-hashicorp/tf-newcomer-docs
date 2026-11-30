@@ -22,9 +22,11 @@ The reader is a **newcomer**. By default that means someone who knows Terraform 
 | `checklist.md` | Step 7, before delivering |
 | `STYLE_PREFERENCES.md` | Every run. The house rules for voice and layout |
 | `scripts/module_inventory.py` | Steps 2, 5 and 6. Reads the module with `terraform-docs`, then adds unused inputs, callers, secrets, short-type tables and figure group counts |
+| `scripts/workflow_inventory.py` | Step 2, for workflows. Lists what each Terraform root creates across one or more repos, and reports duplicates and names nothing defines |
 | `scripts/check_diagrams.py` | Step 7. Validates `.drawio` and `.drawio.svg` files and Mermaid blocks |
 | `examples/module-io.drawio`, `examples/module-io-large.drawio` | Before laying out a module figure. The large one shows grouped inputs, `+N more` and several resources |
 | `examples/tfc-vault-aws.*` | Before laying out a workflow figure. Shows a step list, Mermaid sequence and draw.io badges that agree |
+| `examples/overview-setup-run.drawio` | Before laying out an overview figure: who sets each piece up, above what happens on every run |
 
 Optional client context: if the target repo or the working directory has a `CONTEXT.md` (same shape as `CONTEXT.example.md`), read it and let it override names, audience and links. If there is none, carry on without one.
 
@@ -33,6 +35,8 @@ Optional client context: if the target repo or the working directory has a `CONT
 ### 1. Classify
 
 Decide whether the subject is a **module** (one `module` source with variables and outputs) or a **workflow** (several systems trust each other in order to get something done, e.g. TFC authenticates to Vault with a workload identity token, and Vault issues AWS credentials). If it is both, as with a module whose whole job is wiring up a workflow, use the workflow template and put the module's inputs and outputs in its Reference section.
+
+A workflow is often built by several Terraform roots, sometimes in several repos: one sets up the auth method, another the secrets engine, a third the cloud IAM. The subject is the workflow, not any one repo. Collect every **location** (a repo, or a root folder in one) that creates a piece of it. Take them from the author's request, and ask in step 3 for any piece you can't find.
 
 Then look for existing docs at the output location: a `README.md`, a `docs/` page or a `diagrams/` folder. Note whether each is committed (`git status`). Existing docs are input, not something to overwrite silently. Step 3 asks the author what to do with them.
 
@@ -55,11 +59,22 @@ From `terraform-docs` it takes the requirements and the **counts** of variables,
 
 Then read the code the script points at: what each resource does and when it's created, and the defaults that change behaviour. Quote every number in the doc and in the interview from the script's output or another command (`grep -c`), never from an estimate.
 
-For a workflow, also list every auth method, role, policy, secrets engine, mount path, workspace, variable set and environment variable it depends on, along with the file that defines each one. Then, before writing, read the developer.hashicorp.com page for each system's part (for example HCP Terraform dynamic credentials, the Vault auth method and the secrets engine). Take from them who performs each step, the defaults, and what renews or expires, and use their wording where it's precise. Workflow details from memory tend to overclaim.
+For a workflow, run the workflow inventory over every location:
+
+```shell
+python3 <skill-dir>/scripts/workflow_inventory.py <location> [<location> ...]
+```
+
+For each root it lists the HCP Terraform workspace, the Vault provider namespaces, the module calls, and every mount, role, policy, namespace, IAM role and user, variable set and `TFC_*` variable, by `file:line`. From that, build the **source map**: one row per piece of the workflow, giving the repo and root that creates it, its workspace, and who applies it. Then check the **joins**. The roots connect only through names (namespace, mount path, role name, role ARN, auth mount, HCP Terraform project), so each name must mean the same thing on both sides. Report to the author in step 3:
+
+- `DUPLICATE` and `POSSIBLE DUPLICATE`: the same object defined in two places. Each apply overwrites the other's settings.
+- `NO DEFINITION`: a name used but defined in none of the locations. Before calling it missing, search the whole of every repo for it (`grep -rn '<name>' <repo> --include='*.tf' | grep -v /.terraform/`), not just the folders you've read, and quote the command.
+
+Also list every auth method, role, policy, secrets engine, mount path, workspace, variable set and environment variable the workflow depends on, along with the file that defines each one. Then, before writing, read the developer.hashicorp.com page for each system's part (for example HCP Terraform dynamic credentials, the Vault auth method and the secrets engine). Take from them who performs each step, the defaults, and what renews or expires, and use their wording where it's precise. Workflow details from memory tend to overclaim.
 
 Record where each fact came from (`file:line`). Every fact the doc states must trace back to the repo, to the author, or to developer.hashicorp.com. If you can't find a source, the fact goes on the open-questions list instead.
 
-Done when every variable (used or unused), output and cross-system dependency is in the inventory with a source, or is on the open-questions list, and every `BROKEN` caller, copied-module sign and secret candidate is on the list for step 3.
+Done when every variable (used or unused), output and cross-system dependency is in the inventory with a source, or is on the open-questions list, and every `BROKEN` caller, copied-module sign, secret candidate, duplicate and missing definition is on the list for step 3. For a workflow, every piece is also in the source map.
 
 ### 3. Interview the author
 
@@ -87,12 +102,14 @@ Module outputs reach callers as `module.<name>.<output>`. `terraform output` sho
 
 When existing docs are being merged, keep their structure and the wording the author chose, and change only what the inventory proves wrong or missing.
 
+When the workflow spans several repos, the doc lives in one place (the author's choice from step 3), and it carries the source map as its "Where each piece lives" section, with the setup order across repos. Link to other repos with full GitHub URLs, because relative paths break across repos. Offer the author a one-line "Part of: [workflow]" link for each other repo's README, rather than copying the workflow into it.
+
 ### 6. Draw the diagrams
 
 Read `diagrams/style-tokens.md` first, then the pattern file for each format.
 
 - **Module**: one draw.io **inputs → resources → outputs** figure (`drawio-patterns.md`, "Module figure"), in `diagrams/` next to the README. It has no badges. Add a Mermaid flowchart only if the author asks for one. When there are more inputs than the boxes can list, write the input groups as JSON and run `module_inventory.py <module-dir> --groups <groups.json>`. It confirms every variable is in exactly one group and gives the "+N more" count for each box. Use its numbers.
-- **Workflow**: a Mermaid `sequenceDiagram` with `autonumber` whose numbers match the step list, plus a draw.io architecture figure in `docs/diagrams/<stem>.drawio`, with numbered badges that match the step list. Add a small Mermaid trust flowchart when it helps.
+- **Workflow**: a Mermaid `sequenceDiagram` with `autonumber` whose numbers match the step list, plus a draw.io architecture figure in `docs/diagrams/<stem>.drawio`, with numbered badges that match the step list. Add a small Mermaid trust flowchart when it helps. When the pieces are set up by different repos or workspaces, or the author wants the whole picture in one figure, draw an **overview figure** instead (`drawio-patterns.md`, "Overview figure"): a setup row with one box per owner, above the badged run row.
 
 Write and check each figure as `<stem>.drawio`. Then, when the `drawio` CLI is available (`drawio`, or `/Applications/draw.io.app/Contents/MacOS/draw.io`), export it to `<stem>.drawio.svg` with `--embed-diagram`, embed the SVG in the doc and delete the `.drawio`. The SVG carries the full diagram, so it is both the image GitHub shows and the file people edit in draw.io, and keeping one file means the two can't drift apart. If the CLI isn't available, keep the `.drawio`, link to it, and say in the delivery note that the export was skipped.
 
@@ -109,7 +126,9 @@ Every label in every diagram uses the exact names from the doc. Nothing appears 
    Fix every `ERROR`, and fix or justify every `WARN`. When merging into existing docs, pass only the files you wrote or changed (the doc and its figures), not the whole folder. Leave existing figures as they are, and mention their warnings to the author in the delivery note.
 2. If `terraform` is installed, check every HCL block in the doc. Copy each block into an empty folder, add a `terraform`/`required_providers` block if it has none, and point any relative `source` at the module. Then run `terraform init -backend=false`, `terraform validate` and `terraform fmt -check`. Each must pass.
 
-   `validate` doesn't evaluate `precondition`, `postcondition` or `check` blocks. If the module has any (`grep -nE 'precondition|postcondition|check "' <module-dir>/*.tf`), also plan each block that calls the module. In the same folder, add a `.tftest.hcl` file with a `mock_provider` for each provider, an `override_data` for each data source the module reads, and one `run` block with `command = plan`. Then run `terraform test`. It must pass, apart from `check` warnings the doc describes. Delete the folder afterwards.
+   `validate` doesn't evaluate `precondition`, `postcondition` or `check` blocks. If the module has any (`grep -nE 'precondition|postcondition|check "' <module-dir>/*.tf`), also plan each block that calls the module. In the same folder, add a `.tftest.hcl` file with a `mock_provider` for each provider, an `override_data` for each data source the module reads, and one `run` block with `command = plan`. `terraform test` fails on a failed `check` assertion, not just warns, so also add an `override_data` for each data source inside a `check` block, with values that satisfy it. Then run `terraform test`. It must pass. Delete the folder afterwards.
+
+   If the registry is unreachable, validate offline: point `TF_CLI_CONFIG_FILE` at a CLI config with a `provider_installation { filesystem_mirror { path = "<plugin cache>" } }` block, using an existing plugin cache such as a `TF_PLUGIN_CACHE_DIR`.
 3. Work through `checklist.md` item by item.
 
 Done when the checker exits 0, every HCL block validates (or Terraform isn't installed and you say so), and every checklist item passes. Report any item you couldn't verify as unverified, not as passed.

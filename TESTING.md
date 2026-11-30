@@ -10,6 +10,7 @@ How we test the skill and what each run found. Name test subjects generically (e
 | S2 | AWS EC2 instance module, based on a public community module (13 resources, 4 data sources, 82 inputs, 30 outputs) | Large module | Completeness, input grouping, laying out a module figure from scratch |
 | S3 | Vault config repo's TFC + Vault JWT module (11 resources, 4 data sources, 24 inputs, 7 outputs), with an existing README and diagrams | Workflow, plus merging into existing docs | Workflow template, sequence numbering, draw.io badges, trust-boundary troubleshooting, merging into existing docs |
 | S4 | A repo whose README is stale or wrong | Module | Trusts the code over the old README |
+| S5 | Vault config repo, end to end: HCP Terraform runs get AWS credentials from Vault's AWS secrets engine. Spans 3 modules and 5 root folders, and the author supplied a hand-drawn overview diagram as the target | Workflow, overview | A two-level figure (setup and every run), facts spread across several roots, Vault-backed dynamic credentials, pieces the repo doesn't have yet |
 
 ## How to run a test
 
@@ -39,6 +40,7 @@ How we test the skill and what each run found. Name test subjects generically (e
 | R2 | 2026-11-30 | S1 | `0ec0773` | Pass. Matches the author's preferred README in structure | F9 to F13 below | All in `0ec0773` |
 | R3 | 2026-11-30 | S2 | `0ec0773` | Pass after rework. One figure redo, one factual error caught by the checklist | F14 to F21 below | All in `9f85e3d` |
 | R4 | 2026-11-30 | S3 | `9f85e3d` | Pass. Found real bugs in the existing README's examples. One figure redo | F22 to F27 below | F22–F26 on `fix/r4-findings` (F27 needs no change) |
+| R5 | 2026-11-30 | S5 | `df0a080` | Pass. The figure was clean at the first render. One wrong claim in the interview, caught on rereading the code | F28 to F33 below | F28–F33 on `fix/r5-findings` |
 
 ### R1 findings (S1, KV v2 module)
 
@@ -113,3 +115,30 @@ Checks:
 
 **For the author (real repo):** `_examples/tfc-vault-config/main.tf` has no `tfc_variable_set_label`, so its plan fails the module's precondition. Its `variables.tf` description still says `vault-na-jwt-tfc`, but the set is actually named `vault-jwt-na-jwt-tfc`.
 
+### R5 findings (S5, HCP Terraform + Vault + AWS secrets engine, overview)
+
+The workflow spans the `tfc-vault-config`, `tfc-jwt-role` and `aws-secrets-engine` modules, plus the `admin/namespaces`, `admin/auth/jwt-tfc`, `admin/policies`, `na/secrets-engines/aws` and `na/secrets-engines/aws/roles` roots. The author gave an excalidraw overview as the target. The interview took one round, and the author accepted all defaults.
+
+Output: `_docs/tfc-vault-aws-credentials.md`, with an 8-step Mermaid sequence and a two-level draw.io figure. The top level is setup, with config workspaces creating the `admin/na` pieces. The bottom level is every run, with 8 badges.
+
+Checks:
+- The checker reports 0 errors and 0 warnings, and the sequence message count matches the badges. After the run, `mmdc` was installed: the Mermaid in R4 and R5 parses, and a deliberately broken block gives an `ERROR`. This is the first run with Mermaid syntax verified.
+- All 4 HCL blocks pass `init`, `validate` and `fmt`.
+- A mocked `terraform test` plan of the module block passes, and fails without `tfc_variable_set_label`.
+- The facts were read from 5 developer.hashicorp.com pages before writing (F26 in action). The pages don't say which path HCP Terraform reads (`aws/creds` or `aws/sts`), so the doc's policy allows both and says why.
+
+| # | Finding | Proposed fix |
+|---|---|---|
+| F28 | The skill has no pattern for an overview figure that shows setup and runtime together, which is what the author asked for. The figure was improvised: a setup row on top with unnumbered connectors, and the run row below with badges. It worked, but nothing in the skill says how to do it | **Fixed:** `drawio-patterns.md` has an "Overview figure (setup + every run)" section, and step 6 says when to use it. The setup row has one box per owner (F33). `examples/overview-setup-run.drawio` is the worked file |
+| F29 | The interview said the `jwt-tfc-nonprod-aft` mount wasn't in the code. It was, in `admin/namespaces/na.tf`. The search had covered `_modules`, `_examples` and `na/`, but not `admin/` | **Fixed:** step 2, the interview and the checklist. `workflow_inventory.py` also reports `NO DEFINITION` for names no location defines |
+| F30 | A workflow across several roots has no inventory helper. Which root creates which mount, role, namespace and variable set was pieced together by hand from 5 folders | **Fixed, with a script rather than a recipe** (see F33): `scripts/workflow_inventory.py` and `tests/test_workflow_inventory.py` |
+| F31 | `terraform test` treats a failed `check` assertion as a test failure, not a warning, so "it must pass, apart from check warnings the doc describes" (from F23) can't be followed as written. Here the mocked `vault_generic_secret` had no policies, so the module's `token_policies_exist` check failed the run | **Fixed:** step 7 |
+| F32 | The registry download reset mid-run, and `TF_PLUGIN_CACHE_DIR` still tried the network. A `filesystem_mirror` CLI config pointing at an existing plugin cache made the validation fully offline | **Fixed:** step 7 |
+
+| F33 | After the run, the author pointed out that the workflow spans three locations, not one repo: the JWT auth in the Vault config repo's `admin/`, the AWS secrets engine in its `na/secrets-engines/`, and the IAM user, IAM roles and Vault AWS roles in a separate AWS repo. Reading the third location showed that `s3-reader` is defined in two repos with different settings (TTL 900 against unset, and a different role ARN), and that the R5 doc was wrong to say the IAM pieces were "created outside this repo" and that credentials last 3600 seconds by default | **Fixed:** the subject of a workflow is now the workflow, not one repo. Step 1 collects every location. Step 2 runs `workflow_inventory.py` across them, builds a source map and checks the joins (namespace, mount, role name, role ARN), reporting `DUPLICATE`/`POSSIBLE DUPLICATE` and `NO DEFINITION`. The template has a "Where each piece lives" section with the setup order. Cross-repo links are full URLs, and other repos' READMEs get a "Part of" link. The interview asks where the doc lives (default: the repo with the trust setup). On the three real locations the script finds the duplicate `s3-reader` unprompted. Rerun S5 across all three as R6 |
+
+**For the author (real repo):**
+- `s3-reader` is defined twice: in the AWS repo's `vanilla_iam_user/vault.tf` and in the Vault config repo's `na/secrets-engines/aws/roles/main.tf`. If both point at the same `aws` mount, each apply overwrites the other.
+- Nothing sets the `TFC_VAULT_BACKED_AWS_*` variables, and no policy grants `aws/creds/s3-reader` or `aws/sts/s3-reader`. App workspaces can't get AWS credentials yet. The doc's one-time setup gives the three missing pieces.
+- `admin/namespaces/na.tf` pins `tfc-vault-config` `0.0.10` and sets neither `token_policies` nor `tfc_variable_set_label`. The current module requires both, so upgrading needs both added.
+- `na/secrets-engines/aws/roles/main.tf` hardcodes an AWS account ID in the role ARN. It isn't a secret, but it's left out of the doc.
