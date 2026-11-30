@@ -2,20 +2,22 @@
 
 Ask only what the repo didn't answer and what would change the doc if you guessed wrong. Send everything in one message. Give each question a suggested default, so the author can reply "defaults are fine".
 
+If step 2 found exposed secrets (credentials in `.tf` defaults, committed state or `.tfvars`), open the message with that warning. Name the file and what kind of secret it holds, never the value, and suggest revoking and moving it.
+
 ## Always check
 
-1. **Reader.** Who opens this first? Default: an engineer who knows the cloud but has never run Terraform.
-2. **Starting point.** What does the reader already have? An account, credentials, an HCP Terraform org, a Vault cluster? Default: a cloud account and admin credentials, nothing else.
-3. **Run location.** Will they run Terraform on their laptop (CLI), in HCP Terraform or Terraform Enterprise, or in CI? Default: whatever the repo's `backend`/`cloud` block implies. Laptop CLI if there is neither.
-4. **Success signal.** How does the reader know it worked? A URL, a console page, an output value? Default: the module's most user-facing output.
-5. **Output location.** Should this overwrite `README.md`, or go in `docs/`? Default: `README.md` for a module, `docs/<workflow>.md` linked from the README for a workflow.
+1. **Reader.** Who opens this first? Default: someone who knows Terraform basics but is new to this module, which gives a short README. If the reader has never run Terraform, the doc also gets the template's optional getting-started section.
+2. **Authentication.** How does Terraform authenticate to each provider in real use (environment variables, an HCP Terraform workspace with dynamic credentials, an OIDC/JWT role, CI secrets)? Default: describe it generically in one sentence and show no credentials. Ask whether the doc should show the real mechanism or just the fact that authentication happens.
+3. **Existing docs** (only if step 1 found any). Overwrite, merge into the existing structure, or write alongside under a new name? Default: merge, which keeps the author's structure and wording and fixes only what the code proves wrong or missing. Say whether the existing files are committed. Uncommitted files can't be recovered once overwritten.
+4. **Success signal.** How does the reader know it worked? Default: the module's most user-facing output, plus one CLI command that uses the result.
+5. **Output location.** Default: `README.md` next to the module, with the figure in `diagrams/`. For a workflow, `docs/<workflow>.md` linked from the README.
 
 ## Modules: ask when the repo doesn't say
 
-- Which example in `examples/` is the canonical first run? Is there a minimum-cost configuration?
-- Which variables does a newcomer actually need to set? Which can safely be left at their defaults?
-- Is it published to a registry (public or private)? What `source` string should the doc show?
-- Are there known gotchas: quotas, regions, a manual step before or after `apply`?
+- What `source` string should callers use (relative path, registry, git)? Default: whatever the repo's own example caller uses.
+- Which inputs does a first caller actually set? Default: the ones the example caller sets.
+- Are unused inputs about to be wired up? Default: document them as "no effect yet". If they're about to be wired up, ask whether to wait.
+- Are there known gotchas: quotas, merged defaults, a manual step before or after `apply`?
 
 ## Workflows: ask when the repo doesn't say
 
@@ -28,5 +30,6 @@ Ask only what the repo didn't answer and what would change the doc if you guesse
 
 ## Diagram questions (ask only if unclear)
 
-- Should the figure keep any component the reader never touches, such as a load balancer in front of Vault? Default: leave it out and list it in the fidelity ledger.
-- Light theme only, or a dark draw.io variant too? Default: light only. GitHub renders the exported SVG on its own background.
+- Should the figure keep components the reader never touches, such as a load balancer in front of Vault? Default: leave them out and list them in the fidelity ledger.
+- Light theme only, or a dark draw.io variant too? Default: light only.
+- For a module, do you also want a Mermaid flowchart next to the draw.io figure? Default: no.

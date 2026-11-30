@@ -5,7 +5,7 @@ Usage:
   check_diagrams.py <path> [<path> ...] [--tokens FILE ...]
   check_diagrams.py --decompress FILE.drawio
 
-Paths may be files or directories (searched recursively for *.drawio and *.md).
+Paths may be files or directories (searched recursively for *.drawio, *.drawio.svg and *.md).
 ERROR lines must be fixed; WARN lines must be fixed or justified in the delivery note.
 Exit code is 1 if any ERROR was reported. Standard library only; uses `mmdc` if installed.
 """
@@ -28,6 +28,7 @@ TOKENS_FILE = SKILL_DIR / "diagrams" / "style-tokens.md"
 # Budgets mirror diagrams/style-tokens.md ("Budgets").
 MAX_LABEL_WORDS, MAX_LABEL_CHARS = 3, 24
 MAX_CONTAINER_WORDS, MAX_CONTAINER_CHARS = 4, 32
+MAX_LIST_LINES, MAX_LIST_LINE_CHARS = 12, 40
 DRAWIO_MAX_COMPONENTS, DRAWIO_MAX_EDGES, DRAWIO_MAX_BOUNDARIES, DRAWIO_MAX_BADGES = 12, 14, 3, 10
 FLOW_MAX_NODES = 9
 SEQ_MAX_PARTICIPANTS, SEQ_MAX_MESSAGES, SEQ_MAX_BLOCKS = 5, 12, 1
@@ -73,6 +74,21 @@ def plain(value):
     return html.unescape(re.sub(r"<[^>]+>", " ", value or "")).strip()
 
 
+def list_lines(value):
+    """Lines of a module-figure list box: split on <br> (or newlines), then strip tags."""
+    parts = re.split(r"<br\s*/?>|\n", value or "", flags=re.I)
+    return [html.unescape(re.sub(r"<[^>]+>", "", p)).strip() for p in parts if p.strip()]
+
+
+def check_list(r, where, value):
+    lines = list_lines(value)
+    if len(lines) > MAX_LIST_LINES:
+        r.warn(where, f"list box has {len(lines)} lines (budget {MAX_LIST_LINES}); split the group")
+    for ln in lines:
+        if len(ln) > MAX_LIST_LINE_CHARS:
+            r.warn(where, f'list line "{ln}" is over {MAX_LIST_LINE_CHARS} chars')
+
+
 def check_label(r, where, label, max_words, max_chars):
     if not label:
         return
@@ -101,6 +117,12 @@ def check_drawio(r, path, palette):
     where = str(path)
     try:
         root = ET.parse(path).getroot()
+        if path.name.endswith(".drawio.svg"):
+            content = root.get("content")
+            if not content:
+                r.error(where, "SVG has no embedded diagram; export with --embed-diagram so it stays editable")
+                return None
+            root = ET.fromstring(content)
     except ET.ParseError as e:
         r.error(where, f"not well-formed XML: {e}")
         return None
@@ -158,6 +180,9 @@ def check_model(r, where, model, palette):
         cw = f"{where} cell {cid!r}"
         label = plain(c.get("value"))
 
+        ff = st.get("fontFamily")
+        if isinstance(ff, str) and "," not in ff:
+            r.warn(cw, f"fontFamily={ff} has no fallback; use the list in style-tokens.md so GitHub doesn't show a serif font")
         for k in COLOR_KEYS:
             v = st.get(k)
             if isinstance(v, str) and v.lower() not in COLOR_WORDS and v.upper() not in palette:
@@ -180,6 +205,10 @@ def check_model(r, where, model, palette):
             r.error(cw, "vertex has no mxGeometry")
         if "ellipse" in st and label.isdigit():
             badges.append((int(label), cid))
+            continue
+        if st.get("tfnd") == "list":
+            components += 1
+            check_list(r, cw, c.get("value"))
             continue
         if "text" in st or "line" in st:
             check_label(r, cw, label, MAX_CONTAINER_WORDS, MAX_CONTAINER_CHARS)
@@ -361,7 +390,7 @@ def main():
     files = []
     for p in map(Path, a.paths):
         if p.is_dir():
-            files += sorted(p.rglob("*.drawio")) + sorted(p.rglob("*.md"))
+            files += sorted(p.rglob("*.drawio")) + sorted(p.rglob("*.drawio.svg")) + sorted(p.rglob("*.md"))
         elif p.exists():
             files.append(p)
         else:
@@ -369,8 +398,10 @@ def main():
 
     drawio_badges = {}
     for f in files:
-        if f.suffix == ".drawio":
-            drawio_badges[f.resolve()] = check_drawio(r, f, palette)
+        if f.suffix == ".drawio" or f.name.endswith(".drawio.svg"):
+            key = f.resolve().with_suffix("") if f.suffix == ".svg" else f.resolve()
+            b = check_drawio(r, f, palette)
+            drawio_badges[key] = drawio_badges.get(key) or b
     mmdc = shutil.which("mmdc")
     for f in files:
         if f.suffix == ".md":

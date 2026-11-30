@@ -1,115 +1,94 @@
 <!--
-Template: Terraform module, first-time-user README.
-Replace every {{placeholder}}. Delete any section whose comment says it is optional and that doesn't apply.
-Keep the section order: the reader goes top to bottom exactly once.
+Template: Terraform module README.
+Default reader: knows Terraform basics, new to this module. The README is short and scannable,
+with sections ordered so a reader can stop as soon as they have what they need.
+Replace every {{placeholder}}. Delete sections marked (if ...) when the condition doesn't hold.
+Tables use terraform-docs column order so they diff cleanly against generated docs.
 -->
 
-# {{Module name}}
+# {{module-name}}
 
-{{Story sentence: what the reader will have at the end, e.g. "This module creates an EC2 instance in your AWS account, reachable over SSH from your IP address."}}
+{{One or two sentences: what the module creates, with a link to the product docs for the thing it creates. Define the core concept in plain words, e.g. "KV v2 stores static secrets, such as passwords and API keys, and keeps a history of versions for each one."}}
 
-```mermaid
-{{Flowchart of what the module creates. See diagrams/mermaid-patterns.md, "Module: what gets created".}}
+{{(if there is a gotcha a caller must know before using it, e.g. inputs that do nothing yet) One short paragraph naming it, linking to its section below.}}
+
+## How it fits together
+
+![{{module-name}} inputs, resources and outputs](diagrams/{{module-name}}.drawio.svg)
+
+{{One to three sentences walking the figure: which inputs shape which resource, what the outputs are for. If the reader must authenticate to the provider first, say so here in one generic sentence, e.g. "Terraform first authenticates to Vault, then creates the mount."}}
+
+To change the diagram, open [`diagrams/{{module-name}}.drawio.svg`](diagrams/{{module-name}}.drawio.svg) in [draw.io](https://app.diagrams.net) or the VS Code Draw.io Integration extension.
+
+<!-- If the SVG export was skipped, swap the image for a link to diagrams/{{module-name}}.drawio. -->
+
+## What it creates
+
+| Resource | Count | Purpose |
+| --- | --- | --- |
+| `{{resource_type}}` | `{{1, or the count/for_each expression in words}}` | {{one line}} |
+
+## Usage
+
+```hcl
+module "{{local_name}}" {
+  source = "{{source string the repo's own callers use}}"
+
+  {{only the inputs a first caller sets, with realistic values from the example caller}}
+}
 ```
 
-## What you need
+{{What the caller gets and how to use it next, e.g. where the secrets live and one CLI command that uses the result.}}
 
-| Requirement | Check it with | Expected |
-|---|---|---|
-| Terraform {{constraint from required_version}} | `terraform version` | `Terraform v{{x.y}}` or later |
-| {{Provider}} credentials | `{{e.g. aws sts get-caller-identity}}` | {{what success looks like}} |
-| {{Anything else: quota, existing VPC, key pair}} | {{command or console path}} | {{result}} |
+{{(if the module has no provider block) One sentence on authentication, kept generic: "The calling configuration's `vault` provider must already be authenticated, for example through environment variables locally or the workspace's Vault role in HCP Terraform." Never show credentials.}}
 
-<!-- Optional. Include it when the reader may never have used Terraform. -->
-## Terraform in two minutes
+A full example lives in [`{{path to example caller}}`]({{relative link}}).
 
-Terraform reads `.tf` files that describe the infrastructure you want. It compares that description with what already exists and makes the changes. You'll use four commands:
+<!-- (if any) One ### subsection per gotcha: merged defaults, inputs that interact, destructive changes. -->
+### {{Gotcha title}}
 
-| Command | What it does |
-|---|---|
-| `terraform init` | Downloads the providers and modules your configuration uses |
-| `terraform plan` | Shows what Terraform would create, change or destroy. Changes nothing |
-| `terraform apply` | Makes those changes after you type `yes` |
-| `terraform destroy` | Removes everything this configuration created |
+{{Two or three sentences: what happens and what to do instead.}}
 
-A **module** is a reusable package of Terraform configuration. You call it from your own `main.tf` and pass it **input variables**. It gives back **outputs**.
+<!-- (if any variable is declared but referenced by no resource, local or output) -->
+## Inputs that have no effect yet
 
-## Quickstart
+`variables.tf` declares {{N}} inputs that no resource uses:
 
-1. **Create a working folder** and a `main.tf` file in it:
+| Input | What you might expect | What happens |
+| --- | --- | --- |
+| `{{name}}` | {{what its name or description suggests}} | Nothing{{, plus any side effect such as a validation rule that still runs}} |
 
-   ```hcl
-   {{Minimal caller: terraform block with required_providers, provider block, module block with only the inputs a newcomer must set.}}
-   ```
+{{What to use meanwhile, with links.}}
 
-   Replace `{{<placeholder>}}` with {{what it is and where to find it}}.
+<!-- (if the resource holds data: a mount, a bucket, a database) -->
+## Removing it
 
-2. **Download the providers.**
+Removing the module or running `terraform destroy` deletes the {{resource}} **and all data in it**{{, including data written outside Terraform}}.
 
-   ```shell
-   terraform init
-   ```
+## Requirements
 
-   ```console
-   Terraform has been successfully initialized!
-   ```
-
-3. **Preview the changes.**
-
-   ```shell
-   terraform plan
-   ```
-
-   The last line should read `Plan: {{N}} to add, 0 to change, 0 to destroy.` {{One sentence on what the N resources are.}}
-
-4. **Create the resources.**
-
-   ```shell
-   terraform apply
-   ```
-
-   Type `yes` when prompted. It takes about {{duration}}.
-
-5. **Check that it worked.**
-
-   ```shell
-   terraform output {{most useful output}}
-   ```
-
-   {{What to do with the value: open the URL, SSH in, find it in the console.}}
+| Name | Version |
+| --- | --- |
+| terraform | {{required_version}} |
+| {{provider}} | {{version constraint}} |
 
 ## Inputs
 
-| Name | Type | Default | Required | Description |
-|---|---|---|---|---|
-| {{name}} | `{{type}}` | `{{default}}` | {{yes/no}} | {{one line}} |
-
-<!-- Optional. Include it when some inputs interact or have a non-obvious validation rule. -->
-{{Prose on inputs that need more than one line.}}
+| Name | Description | Type | Default | Required |
+| --- | --- | --- | --- | --- |
+| {{name}} | {{one line; "Not used yet" for unused inputs, linking to that section}} | `{{type}}` | `{{default}}` | {{yes/no}} |
 
 ## Outputs
 
 | Name | Description |
-|---|---|
-| {{name}} | {{one line. Note it if sensitive.}} |
+| --- | --- |
+| {{name}} | {{one line; note if sensitive}} |
 
-## Clean up
-
-```shell
-terraform destroy
-```
-
-Type `yes` when prompted. {{Any manual cleanup, e.g. snapshots or log groups the module leaves behind.}}
-
-## Troubleshooting
-
-<!-- Three to five entries. Quote the exact error text so readers can search for it. -->
-
-**`{{exact error text}}`**
-{{Cause in one sentence.}} {{Fix as a command or a console path.}}
-
-## Learn more
-
-- [{{Provider}} provider documentation]({{registry URL at the pinned version}})
-- [Terraform: Get started](https://developer.hashicorp.com/terraform/tutorials)
-- {{Links to the repo's examples/ and any related modules}}
+<!--
+(if the reader has never run Terraform; interview question 1)
+Add a "Getting started" section after Usage:
+- a two-minute primer on init / plan / apply / destroy, and the words module, provider, input variable, output, state
+- a numbered quickstart: authenticate (generic), write main.tf, init, plan, apply, check the result,
+  each command followed by its expected output
+- Troubleshooting: three to five entries quoting exact error text
+-->

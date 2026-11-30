@@ -4,7 +4,7 @@
 # CLAUDE.md: tf-newcomer-docs skill
 
 ## Purpose
-Build a reusable, customer-agnostic Claude skill named `tf-newcomer-docs` that generates first-time-user documentation for:
+Build a reusable, customer-agnostic Claude skill named `tf-newcomer-docs` that generates documentation for readers new to a module or workflow:
 1. Terraform modules (e.g. EC2 module, ROSA module)
 2. Terraform workflows that span systems (e.g. AWS Secrets Engine with TFC + Vault OAuth/JWT auth)
 
@@ -51,6 +51,6 @@ This is the part that decides when the skill triggers, so it's worth getting rig
 ````markdown
 ---
 name: tf-newcomer-docs
-description: Generates first-time-user documentation and diagrams for Terraform modules and cross-system Terraform workflows (e.g. TFC + Vault + AWS). Use when asked to write onboarding docs, a README, a quickstart, or architecture/sequence diagrams for someone who has never used Terraform. Reads the repo, interviews the author, and produces markdown with Mermaid and draw.io diagrams.
+description: Generates first-time-user documentation and diagrams for Terraform modules and cross-system Terraform workflows (e.g. TFC + Vault + AWS). Use when asked to write onboarding docs, a README, a quickstart, or architecture/sequence diagrams for someone new to a module or workflow. Reads the repo, interviews the author, and produces markdown with Mermaid and draw.io diagrams.
 ---
 ````

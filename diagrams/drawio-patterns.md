@@ -1,6 +1,6 @@
 # draw.io patterns
 
-The `.drawio` file is the editable architecture view. Write it as uncompressed XML, which keeps it diffable and checkable. Token names refer to `style-tokens.md`. A complete worked file is `examples/tfc-vault-aws.drawio`. Read it before laying out a new figure.
+The `.drawio` file is the editable architecture view. Write it as uncompressed XML, which keeps it diffable and checkable. Token names refer to `style-tokens.md`. Two worked files show the figure types: `examples/module-io.drawio` (module figure) and `examples/tfc-vault-aws.drawio` (workflow figure). Read the matching one before laying out a new figure.
 
 ## Before writing XML
 
@@ -31,7 +31,7 @@ Then list the connectors as `from -> to : label (solid|dashed) [badges]`. Check 
 - Cells `0` and `1` are required. Top-level shapes use `parent="1"`.
 - Use readable ids (`run`, `jwt-auth`, `e-jwt-login`, `b2`). Every id must be unique.
 - A shape inside a container uses `parent="<container id>"`, and **its geometry is relative to that container's top-left corner**.
-- Escape `&`, `<` and `"` in `value` attributes. Labels are plain text: no HTML and no line breaks.
+- Escape `&`, `<` and `"` in `value` attributes. Labels are plain text, with no HTML and no line breaks. List boxes in a module figure are the exception: they use `<b>` for the title and `<br>` between lines, escaped inside the attribute as `&lt;b&gt;` and `&lt;br&gt;`.
 - Set `background="#FFFFFF"` so the exported SVG stays readable on GitHub's dark theme.
 
 ## Style strings
@@ -40,18 +40,35 @@ Copy these exactly. Write colours as token hex values from `style-tokens.md`. Th
 
 | Element | `style` |
 |---|---|
-| Column header text | `text;html=1;align=left;verticalAlign=bottom;strokeColor=none;fillColor=none;fontFamily=Inter;fontSize=17;fontColor=#000000;` |
+| Column header text | `text;html=1;align=left;verticalAlign=bottom;strokeColor=none;fillColor=none;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=17;fontColor=#000000;` |
 | Column header rule | `line;html=1;strokeWidth=2;strokeColor=#000000;fillColor=none;` (height 4) |
-| Component | `rounded=1;absoluteArcSize=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#C2C5CB;strokeWidth=1.2;fontFamily=Inter;fontSize=14;fontColor=#000000;` |
-| Container (cluster, account, VCS) | `rounded=0;whiteSpace=wrap;html=1;container=1;collapsible=0;fillColor=none;strokeColor=#C2C5CB;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;fontFamily=Inter;fontSize=14;fontColor=#656A76;` |
-| HCP Terraform zone | `rounded=0;whiteSpace=wrap;html=1;container=1;collapsible=0;fillColor=#F5EFFC;strokeColor=#9F70D8;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;fontFamily=Inter;fontSize=14;fontColor=#7B42BC;` |
-| Workspace / Stack box | `rounded=1;absoluteArcSize=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#7B42BC;strokeColor=#7B42BC;fontFamily=Inter;fontSize=15;fontColor=#FFFFFF;` |
-| Trust boundary | `rounded=0;whiteSpace=wrap;html=1;container=1;collapsible=0;fillColor=none;strokeColor=#656A76;strokeWidth=1;dashed=1;dashPattern=7 5;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;fontFamily=Inter;fontSize=14;fontColor=#656A76;` |
-| Connector (request) | `edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=7;startArrow=oval;startFill=0;startSize=7;strokeColor=#3B3D45;strokeWidth=1.5;fontFamily=Inter;fontSize=13;fontColor=#000000;labelBackgroundColor=#FFFFFF;` |
+| Component | `rounded=1;absoluteArcSize=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#C2C5CB;strokeWidth=1.2;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=14;fontColor=#000000;` |
+| Container (cluster, account, VCS) | `rounded=0;whiteSpace=wrap;html=1;container=1;collapsible=0;fillColor=none;strokeColor=#C2C5CB;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=14;fontColor=#656A76;` |
+| HCP Terraform zone | `rounded=0;whiteSpace=wrap;html=1;container=1;collapsible=0;fillColor=#F5EFFC;strokeColor=#9F70D8;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=14;fontColor=#7B42BC;` |
+| Workspace / Stack box | `rounded=1;absoluteArcSize=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#7B42BC;strokeColor=#7B42BC;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=15;fontColor=#FFFFFF;` |
+| Trust boundary | `rounded=0;whiteSpace=wrap;html=1;container=1;collapsible=0;fillColor=none;strokeColor=#656A76;strokeWidth=1;dashed=1;dashPattern=7 5;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=14;fontColor=#656A76;` |
+| Connector (request) | `edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=7;startArrow=oval;startFill=0;startSize=7;strokeColor=#3B3D45;strokeWidth=1.5;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=13;fontColor=#000000;labelBackgroundColor=#FFFFFF;` |
 | Connector (response / async) | The request style plus `dashed=1;dashPattern=2 4;` |
-| Step badge | `ellipse;aspect=fixed;html=1;fillColor=#000000;strokeColor=none;fontFamily=Inter;fontSize=12;fontStyle=1;fontColor=#FFFFFF;` (20 × 20, value is the step number) |
+| List box (module figure only) | `rounded=1;absoluteArcSize=1;arcSize=6;whiteSpace=wrap;html=1;tfnd=list;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;fillColor=#FFFFFF;strokeColor=#C2C5CB;strokeWidth=1.2;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=13;fontColor=#000000;` Value: `<b>Title</b><br>item<br>item` |
+| List box, no effect yet | The list box style with `dashed=1;dashPattern=7 5;strokeColor=#656A76;fontColor=#656A76;` |
+| Step badge | `ellipse;aspect=fixed;html=1;fillColor=#000000;strokeColor=none;fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;fontSize=12;fontStyle=1;fontColor=#FFFFFF;` (20 × 20, value is the step number) |
 
 By default, draw components without icons. The caption names the component, which keeps the figure clear of icon licensing and keeps it monochrome. If the author asks for icons, use draw.io's built-in AWS library for AWS services, keep everything else as plain components, and record the choice in the delivery note.
+
+## Module figure
+
+A module's figure answers "what do I pass in, what does it create, and what do I get back?" It has three columns, each with a header, and no badges. Canvas 1160 px wide.
+
+| Column | x, width | Contents |
+|---|---|---|
+| Inputs | 40, 340 | One **list box** per group of related variables, titled by what they configure ("Mount settings", "Network"). List the variable names one per line, or two related names per line. Add a dashed **no effect yet** list box for unused inputs, if there are any |
+| Resources created | 480, 320 | One list box per resource: the address in bold (`vault_mount.this`), then up to two lines of key facts (`type = kv, version 2`). Show `count`/`for_each` as `×N` |
+| Outputs | 900, 220 | One component box per output, labelled with the output name |
+
+- Connectors run from each input group to the resources it feeds, and from each resource to its outputs, with no labels. The dashed box gets no connector, because it feeds nothing.
+- If the reader must authenticate first, add a small component box above the Inputs column (e.g. "Vault auth") with a connector to the resources. Keep it generic.
+- No legend. Each box's title says what it is, including the dashed `No effect yet` box.
+- The `tfnd=list` style key marks list boxes. The checker allows multi-line lists there, but checks each line's length.
 
 ## Connectors
 
@@ -85,7 +102,9 @@ GitHub doesn't render `.drawio` files. When the draw.io desktop CLI is installed
 drawio --export --format svg --embed-diagram --border 10 --output docs/diagrams/<stem>.drawio.svg docs/diagrams/<stem>.drawio
 ```
 
-The `.drawio.svg` file both renders on GitHub and reopens in draw.io. Embed it in the doc with `![<Figure title>](diagrams/<stem>.drawio.svg)`. If the CLI isn't installed, link to the `.drawio` file and say in the delivery note that the export was skipped.
+The `.drawio.svg` file both renders on GitHub and reopens in draw.io, so delete the `.drawio` once the export succeeds. Embed the SVG in the doc with `![<Figure title>](diagrams/<stem>.drawio.svg)`. `check_diagrams.py` reads the diagram embedded in a `.drawio.svg`, so rerun it on the exported file. If the CLI isn't installed, keep the `.drawio`, link to it, and say in the delivery note that the export was skipped.
+
+To edit an existing `.drawio.svg` by hand, read the diagram from its `content` attribute, edit it, and export again.
 
 ## Reading an existing .drawio
 
