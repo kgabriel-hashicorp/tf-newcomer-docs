@@ -1,0 +1,101 @@
+<mxfile host="tf-newcomer-docs" type="device">
+  <diagram id="tfc-vault-aws" name="HCP Terraform runs get AWS credentials from Vault">
+    <mxGraphModel grid="1" gridSize="10" guides="1" connect="1" arrows="1" page="1" pageWidth="1600" pageHeight="500" background="#FFFFFF" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <!-- Column headers -->
+        <mxCell id="h-tfc" value="HCP Terraform" style="text;html=1;align=left;verticalAlign=bottom;strokeColor=none;fillColor=none;fontFamily=Inter;fontSize=17;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="40" y="40" width="360" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="h-tfc-rule" value="" style="line;html=1;strokeWidth=2;strokeColor=#000000;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="40" y="68" width="360" height="4" as="geometry"/>
+        </mxCell>
+        <mxCell id="h-vault" value="Vault" style="text;html=1;align=left;verticalAlign=bottom;strokeColor=none;fillColor=none;fontFamily=Inter;fontSize=17;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="560" y="40" width="440" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="h-vault-rule" value="" style="line;html=1;strokeWidth=2;strokeColor=#000000;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="560" y="68" width="440" height="4" as="geometry"/>
+        </mxCell>
+        <mxCell id="h-aws" value="AWS" style="text;html=1;align=left;verticalAlign=bottom;strokeColor=none;fillColor=none;fontFamily=Inter;fontSize=17;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="1160" y="40" width="400" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="h-aws-rule" value="" style="line;html=1;strokeWidth=2;strokeColor=#000000;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="1160" y="68" width="400" height="4" as="geometry"/>
+        </mxCell>
+
+        <!-- Containers -->
+        <mxCell id="tfc-zone" value="Prod project" style="rounded=0;whiteSpace=wrap;html=1;container=1;collapsible=0;fillColor=#F5EFFC;strokeColor=#9F70D8;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;fontFamily=Inter;fontSize=14;fontColor=#7B42BC;" vertex="1" parent="1">
+          <mxGeometry x="40" y="110" width="360" height="300" as="geometry"/>
+        </mxCell>
+        <mxCell id="vault-ns" value="Vault namespace" style="rounded=0;whiteSpace=wrap;html=1;container=1;collapsible=0;fillColor=none;strokeColor=#C2C5CB;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;fontFamily=Inter;fontSize=14;fontColor=#656A76;" vertex="1" parent="1">
+          <mxGeometry x="560" y="110" width="440" height="300" as="geometry"/>
+        </mxCell>
+        <mxCell id="aws-acct" value="AWS account" style="rounded=0;whiteSpace=wrap;html=1;container=1;collapsible=0;fillColor=none;strokeColor=#656A76;strokeWidth=1;dashed=1;dashPattern=7 5;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;fontFamily=Inter;fontSize=14;fontColor=#656A76;" vertex="1" parent="1">
+          <mxGeometry x="1160" y="110" width="400" height="300" as="geometry"/>
+        </mxCell>
+
+        <!-- Components (geometry relative to their container) -->
+        <mxCell id="run" value="Workspace run" style="rounded=1;absoluteArcSize=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#7B42BC;strokeColor=#7B42BC;fontFamily=Inter;fontSize=15;fontColor=#FFFFFF;" vertex="1" parent="tfc-zone">
+          <mxGeometry x="100" y="60" width="160" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="jwt-auth" value="JWT auth" style="rounded=1;absoluteArcSize=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#C2C5CB;strokeWidth=1.2;fontFamily=Inter;fontSize=14;fontColor=#000000;" vertex="1" parent="vault-ns">
+          <mxGeometry x="140" y="60" width="160" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="aws-secrets" value="AWS secrets engine" style="rounded=1;absoluteArcSize=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#C2C5CB;strokeWidth=1.2;fontFamily=Inter;fontSize=14;fontColor=#000000;" vertex="1" parent="vault-ns">
+          <mxGeometry x="140" y="180" width="160" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="iam" value="IAM" style="rounded=1;absoluteArcSize=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#C2C5CB;strokeWidth=1.2;fontFamily=Inter;fontSize=14;fontColor=#000000;" vertex="1" parent="aws-acct">
+          <mxGeometry x="120" y="60" width="160" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="infra" value="Infrastructure" style="rounded=1;absoluteArcSize=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#C2C5CB;strokeWidth=1.2;fontFamily=Inter;fontSize=14;fontColor=#000000;" vertex="1" parent="aws-acct">
+          <mxGeometry x="120" y="180" width="160" height="60" as="geometry"/>
+        </mxCell>
+
+        <!-- Connectors (absolute waypoints) -->
+        <mxCell id="e-jwt-login" value="JWT login" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=7;startArrow=oval;startFill=0;startSize=7;strokeColor=#3B3D45;strokeWidth=1.5;fontFamily=Inter;fontSize=13;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="run" target="jwt-auth">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e-read-creds" value="read creds" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=7;startArrow=oval;startFill=0;startSize=7;strokeColor=#3B3D45;strokeWidth=1.5;fontFamily=Inter;fontSize=13;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0.75;exitY=1;entryX=0;entryY=0.5;" edge="1" parent="1" source="run" target="aws-secrets">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="260" y="320"/></Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-create-creds" value="create creds" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=7;startArrow=oval;startFill=0;startSize=7;strokeColor=#3B3D45;strokeWidth=1.5;fontFamily=Inter;fontSize=13;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="aws-secrets" target="iam">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="1080" y="320"/><mxPoint x="1080" y="200"/></Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-plan-apply" value="plan / apply" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=7;startArrow=oval;startFill=0;startSize=7;strokeColor=#3B3D45;strokeWidth=1.5;fontFamily=Inter;fontSize=13;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0.25;exitY=1;entryX=0.5;entryY=1;" edge="1" parent="1" source="run" target="infra">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="180" y="450"/><mxPoint x="1360" y="450"/></Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Badges: 1 is a step inside a component; 2-7 are messages, placed by their connector -->
+        <mxCell id="b1" value="1" style="ellipse;aspect=fixed;html=1;fillColor=#000000;strokeColor=none;fontFamily=Inter;fontSize=12;fontStyle=1;fontColor=#FFFFFF;" vertex="1" parent="run">
+          <mxGeometry x="150" y="-10" width="20" height="20" as="geometry"/>
+        </mxCell>
+        <mxCell id="b2" value="2" style="ellipse;aspect=fixed;html=1;fillColor=#000000;strokeColor=none;fontFamily=Inter;fontSize=12;fontStyle=1;fontColor=#FFFFFF;" vertex="1" parent="1">
+          <mxGeometry x="320" y="170" width="20" height="20" as="geometry"/>
+        </mxCell>
+        <mxCell id="b3" value="3" style="ellipse;aspect=fixed;html=1;fillColor=#000000;strokeColor=none;fontFamily=Inter;fontSize=12;fontStyle=1;fontColor=#FFFFFF;" vertex="1" parent="1">
+          <mxGeometry x="660" y="170" width="20" height="20" as="geometry"/>
+        </mxCell>
+        <mxCell id="b4" value="4" style="ellipse;aspect=fixed;html=1;fillColor=#000000;strokeColor=none;fontFamily=Inter;fontSize=12;fontStyle=1;fontColor=#FFFFFF;" vertex="1" parent="1">
+          <mxGeometry x="270" y="260" width="20" height="20" as="geometry"/>
+        </mxCell>
+        <mxCell id="b5" value="5" style="ellipse;aspect=fixed;html=1;fillColor=#000000;strokeColor=none;fontFamily=Inter;fontSize=12;fontStyle=1;fontColor=#FFFFFF;" vertex="1" parent="1">
+          <mxGeometry x="880" y="290" width="20" height="20" as="geometry"/>
+        </mxCell>
+        <mxCell id="b6" value="6" style="ellipse;aspect=fixed;html=1;fillColor=#000000;strokeColor=none;fontFamily=Inter;fontSize=12;fontStyle=1;fontColor=#FFFFFF;" vertex="1" parent="1">
+          <mxGeometry x="660" y="290" width="20" height="20" as="geometry"/>
+        </mxCell>
+        <mxCell id="b7" value="7" style="ellipse;aspect=fixed;html=1;fillColor=#000000;strokeColor=none;fontFamily=Inter;fontSize=12;fontStyle=1;fontColor=#FFFFFF;" vertex="1" parent="1">
+          <mxGeometry x="190" y="420" width="20" height="20" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

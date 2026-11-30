@@ -1,0 +1,385 @@
+#!/usr/bin/env python3
+"""Check tf-newcomer-docs output: .drawio files and Mermaid blocks in markdown.
+
+Usage:
+  check_diagrams.py <path> [<path> ...] [--tokens FILE ...]
+  check_diagrams.py --decompress FILE.drawio
+
+Paths may be files or directories (searched recursively for *.drawio and *.md).
+ERROR lines must be fixed; WARN lines must be fixed or justified in the delivery note.
+Exit code is 1 if any ERROR was reported. Standard library only; uses `mmdc` if installed.
+"""
+import argparse
+import base64
+import html
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.parse
+import xml.etree.ElementTree as ET
+import zlib
+from pathlib import Path
+
+SKILL_DIR = Path(__file__).resolve().parent.parent
+TOKENS_FILE = SKILL_DIR / "diagrams" / "style-tokens.md"
+
+# Budgets mirror diagrams/style-tokens.md ("Budgets").
+MAX_LABEL_WORDS, MAX_LABEL_CHARS = 3, 24
+MAX_CONTAINER_WORDS, MAX_CONTAINER_CHARS = 4, 32
+DRAWIO_MAX_COMPONENTS, DRAWIO_MAX_EDGES, DRAWIO_MAX_BOUNDARIES, DRAWIO_MAX_BADGES = 12, 14, 3, 10
+FLOW_MAX_NODES = 9
+SEQ_MAX_PARTICIPANTS, SEQ_MAX_MESSAGES, SEQ_MAX_BLOCKS = 5, 12, 1
+
+COLOR_KEYS = ("fillColor", "strokeColor", "fontColor", "labelBackgroundColor", "gradientColor")
+COLOR_WORDS = {"none", "default", "inherit", "transparent", ""}
+HEX = re.compile(r"#[0-9A-Fa-f]{6}\b")
+
+
+class Report:
+    def __init__(self):
+        self.errors = 0
+        self.warnings = 0
+
+    def error(self, where, msg):
+        self.errors += 1
+        print(f"ERROR {where}: {msg}")
+
+    def warn(self, where, msg):
+        self.warnings += 1
+        print(f"WARN  {where}: {msg}")
+
+
+def load_palette(extra):
+    files = [TOKENS_FILE, *extra]
+    palette = set()
+    for f in files:
+        palette |= {h.upper() for h in HEX.findall(Path(f).read_text(encoding="utf-8"))}
+    return palette
+
+
+def parse_style(style):
+    out = {}
+    for part in (style or "").split(";"):
+        if not part:
+            continue
+        k, _, v = part.partition("=")
+        out[k] = v if _ else True
+    return out
+
+
+def plain(value):
+    return html.unescape(re.sub(r"<[^>]+>", " ", value or "")).strip()
+
+
+def check_label(r, where, label, max_words, max_chars):
+    if not label:
+        return
+    words = label.split()
+    if len(words) > max_words or len(label) > max_chars:
+        r.warn(where, f'label "{label}" is over {max_words} words / {max_chars} chars')
+    if re.search(r"[.!?]$", label) or "\n" in label:
+        r.warn(where, f'label "{label}" reads like a sentence')
+
+
+# ---------------------------------------------------------------- draw.io
+
+def decode_diagram(diagram):
+    """Return the mxGraphModel element of a <diagram>, decompressing if needed."""
+    model = diagram.find("mxGraphModel")
+    if model is not None:
+        return model, False
+    text = (diagram.text or "").strip()
+    if not text:
+        return None, False
+    raw = zlib.decompress(base64.b64decode(text), -15)
+    return ET.fromstring(urllib.parse.unquote(raw.decode("utf-8"))), True
+
+
+def check_drawio(r, path, palette):
+    where = str(path)
+    try:
+        root = ET.parse(path).getroot()
+    except ET.ParseError as e:
+        r.error(where, f"not well-formed XML: {e}")
+        return None
+    diagrams = root.findall("diagram") if root.tag == "mxfile" else []
+    if not diagrams:
+        r.error(where, "no <mxfile><diagram> found")
+        return None
+    max_badge = None
+    for d in diagrams:
+        dwhere = f"{where} [{d.get('name') or d.get('id')}]"
+        try:
+            model, compressed = decode_diagram(d)
+        except Exception as e:  # noqa: BLE001 - report any decode failure
+            r.error(dwhere, f"cannot decode compressed diagram: {e}")
+            continue
+        if model is None:
+            r.error(dwhere, "diagram has no mxGraphModel")
+            continue
+        if compressed:
+            r.warn(dwhere, "diagram is compressed; write plain XML so it diffs and edits cleanly")
+        b = check_model(r, dwhere, model, palette)
+        if b is not None:
+            max_badge = max(max_badge or 0, b)
+    return max_badge
+
+
+def check_model(r, where, model, palette):
+    if model.get("background", "").upper() not in palette | {"#FFFFFF"}:
+        r.warn(where, "set mxGraphModel background to the bg token so the exported SVG reads on dark themes")
+    cells = model.findall("./root/mxCell")
+    ids = [c.get("id") for c in cells]
+    seen, dupes = set(), set()
+    for i in ids:
+        (dupes if i in seen else seen).add(i)
+    for i in sorted(dupes):
+        r.error(where, f"duplicate cell id {i!r}")
+    if "0" not in seen or "1" not in seen:
+        r.error(where, 'missing required cells id="0" and id="1" parent="0"')
+    by_id = {c.get("id"): c for c in cells}
+    children = {}
+    for c in cells:
+        p = c.get("parent")
+        if c.get("id") != "0":
+            if p not in by_id:
+                r.error(where, f"cell {c.get('id')!r} has unknown parent {p!r}")
+            children.setdefault(p, []).append(c)
+
+    components = edges = boundaries = 0
+    badges = []
+    for c in cells:
+        cid = c.get("id")
+        if cid in ("0", "1"):
+            continue
+        st = parse_style(c.get("style"))
+        cw = f"{where} cell {cid!r}"
+        label = plain(c.get("value"))
+
+        for k in COLOR_KEYS:
+            v = st.get(k)
+            if isinstance(v, str) and v.lower() not in COLOR_WORDS and v.upper() not in palette:
+                r.warn(cw, f"{k}={v} is not a token in style-tokens.md")
+
+        if c.get("edge") == "1":
+            edges += 1
+            for end in ("source", "target"):
+                t = c.get(end)
+                if t is None:
+                    r.warn(cw, f"edge has no {end}; it will not follow its component when moved")
+                elif t not in by_id:
+                    r.error(cw, f"edge {end} {t!r} does not exist")
+            check_label(r, cw, label, MAX_LABEL_WORDS, MAX_LABEL_CHARS)
+            continue
+
+        if c.get("vertex") != "1":
+            continue
+        if c.find("mxGeometry") is None:
+            r.error(cw, "vertex has no mxGeometry")
+        if "ellipse" in st and label.isdigit():
+            badges.append((int(label), cid))
+            continue
+        if "text" in st or "line" in st:
+            check_label(r, cw, label, MAX_CONTAINER_WORDS, MAX_CONTAINER_CHARS)
+            continue
+        is_container = st.get("container") == "1" or any(
+            ch.get("vertex") == "1" and not ("ellipse" in parse_style(ch.get("style")))
+            for ch in children.get(cid, [])
+        )
+        if is_container:
+            if st.get("dashed") == "1":
+                boundaries += 1
+            check_label(r, cw, label, MAX_CONTAINER_WORDS, MAX_CONTAINER_CHARS)
+        else:
+            components += 1
+            check_label(r, cw, label, MAX_LABEL_WORDS, MAX_LABEL_CHARS)
+
+    if components > DRAWIO_MAX_COMPONENTS:
+        r.warn(where, f"{components} components (budget {DRAWIO_MAX_COMPONENTS}); split into overview + detail")
+    if edges > DRAWIO_MAX_EDGES:
+        r.warn(where, f"{edges} connectors (budget {DRAWIO_MAX_EDGES})")
+    if boundaries > DRAWIO_MAX_BOUNDARIES:
+        r.warn(where, f"{boundaries} dashed boundaries (budget {DRAWIO_MAX_BOUNDARIES})")
+
+    if not badges:
+        return None
+    nums = sorted(n for n, _ in badges)
+    expected = list(range(1, nums[-1] + 1))
+    missing = sorted(set(expected) - set(nums))
+    extra = sorted({n for n in nums if nums.count(n) > 1})
+    if missing:
+        r.error(where, f"badge numbers have gaps: missing {missing}")
+    if extra:
+        r.warn(where, f"badge numbers repeated: {extra} (fine only if one step is drawn twice)")
+    if nums[-1] > DRAWIO_MAX_BADGES:
+        r.warn(where, f"{nums[-1]} steps (budget {DRAWIO_MAX_BADGES}); split the figure")
+    return nums[-1]
+
+
+# ---------------------------------------------------------------- Mermaid
+
+MERMAID_BLOCK = re.compile(r"^```mermaid[ \t]*\n(.*?)^```", re.S | re.M)
+SEQ_MSG = re.compile(r"^\s*[\w ]+?\s*(-->>|->>|--\)|-\)|--x|-x|-->|->)\s*[+-]?[\w ]+?\s*:\s*(.*)$")
+SEQ_PARTICIPANT = re.compile(r"^\s*(participant|actor)\s+(\S+)(?:\s+as\s+(.*))?$")
+SEQ_BLOCK = re.compile(r"^\s*(alt|opt|loop|par|critical|break)\b")
+FLOW_NODE = re.compile(r'\b([A-Za-z][\w-]*)\s*(?:\[\[|\[\(|\(\(|\[|\(|\{\{|\{|>)\s*"?([^"\]\)\}]*)"?\s*(?:\]\]|\)\]|\)\)|\]|\)|\}\}|\})')
+FLOW_EDGE_LABEL = re.compile(r'--\s*"([^"]+)"\s*-->|-\.\s*"([^"]+)"\s*\.->|\|([^|]+)\|')
+FLOW_COMPACT = re.compile(r'[\w\]\)\}]\s?--[A-Za-z][^>\n]*-->')
+
+
+def check_mermaid(r, where, src):
+    lines = [ln for ln in src.splitlines() if ln.strip() and not ln.strip().startswith("%%")]
+    if not lines:
+        r.error(where, "empty mermaid block")
+        return None
+    head = lines[0].split()[0]
+    if head == "sequenceDiagram":
+        return check_sequence(r, where, lines[1:])
+    if head in ("flowchart", "graph"):
+        check_flowchart(r, where, src, lines)
+    return None
+
+
+def check_sequence(r, where, lines):
+    participants, messages, blocks, depth, max_depth = set(), 0, 0, 0, 0
+    for ln in lines:
+        s = ln.strip()
+        m = SEQ_PARTICIPANT.match(s)
+        if m:
+            participants.add(m.group(2))
+            check_label(r, where, (m.group(3) or "").strip(), MAX_LABEL_WORDS, MAX_LABEL_CHARS)
+            continue
+        if SEQ_BLOCK.match(s):
+            blocks += 1
+            depth += 1
+            max_depth = max(max_depth, depth)
+            continue
+        if s == "end":
+            depth = max(0, depth - 1)
+            continue
+        m = SEQ_MSG.match(s)
+        if m:
+            messages += 1
+            check_label(r, where, m.group(2).strip(), MAX_LABEL_WORDS, MAX_LABEL_CHARS)
+    if "autonumber" not in {ln.strip() for ln in lines}:
+        r.warn(where, "sequenceDiagram without autonumber; numbers must match the doc's step list")
+    if len(participants) > SEQ_MAX_PARTICIPANTS:
+        r.warn(where, f"{len(participants)} participants (budget {SEQ_MAX_PARTICIPANTS})")
+    if messages > SEQ_MAX_MESSAGES:
+        r.warn(where, f"{messages} messages (budget {SEQ_MAX_MESSAGES}); split happy path and detail")
+    if blocks > SEQ_MAX_BLOCKS or max_depth > 1:
+        r.warn(where, f"{blocks} alt/opt/loop blocks, nesting depth {max_depth} (budget 1, no nesting)")
+    return messages
+
+
+def check_flowchart(r, where, src, lines):
+    if any(k in src for k in ("%%{init", "%%{ init")):
+        r.warn(where, "custom %%{init}%% theme breaks GitHub dark mode; use only the tfc classDef")
+    for m in re.finditer(r"classDef\s+(\w+)\s+([^\n]+)", src):
+        if m.group(1) != "tfc":
+            r.warn(where, f"classDef {m.group(1)}: only the 'tfc' class is allowed")
+    nodes = {}
+    for ln in lines[1:]:
+        s = ln.strip()
+        if s.startswith(("classDef", "class ", "style ", "linkStyle", "click ")):
+            continue
+        if s.startswith("subgraph"):
+            m = re.match(r'subgraph\s+[\w-]+\s*\["?([^"\]]*)"?\]', s)
+            if m:
+                check_label(r, where, m.group(1), MAX_CONTAINER_WORDS, MAX_CONTAINER_CHARS)
+            continue
+        for m in FLOW_NODE.finditer(s):
+            nodes[m.group(1)] = m.group(2).strip()
+        for m in FLOW_EDGE_LABEL.finditer(s):
+            check_label(r, where, next(g for g in m.groups() if g).strip(), MAX_LABEL_WORDS, MAX_LABEL_CHARS)
+        if FLOW_COMPACT.search(s):
+            r.warn(where, f"compact link label in {s!r}; use the spaced form a -- \"label\" --> b")
+        if "<br" in s:
+            r.warn(where, "line break in a label; shorten it instead")
+    for nid, label in nodes.items():
+        check_label(r, where, label, MAX_LABEL_WORDS, MAX_LABEL_CHARS)
+    if len(nodes) > FLOW_MAX_NODES:
+        r.warn(where, f"{len(nodes)} nodes (budget {FLOW_MAX_NODES}); split the flowchart")
+
+
+def render_with_mmdc(r, where, src, mmdc):
+    with tempfile.TemporaryDirectory() as tmp:
+        inp, out = Path(tmp) / "d.mmd", Path(tmp) / "d.svg"
+        inp.write_text(src, encoding="utf-8")
+        p = subprocess.run([mmdc, "-q", "-i", str(inp), "-o", str(out)], capture_output=True, text=True)
+        if p.returncode != 0:
+            msg = (p.stderr or p.stdout).strip().splitlines()
+            r.error(where, "mmdc failed: " + (msg[0] if msg else f"exit {p.returncode}"))
+
+
+def check_markdown(r, path, mmdc, drawio_badges):
+    text = path.read_text(encoding="utf-8")
+    seq_counts = []
+    for i, m in enumerate(MERMAID_BLOCK.finditer(text), 1):
+        line = text[: m.start()].count("\n") + 1
+        where = f"{path}:{line} mermaid#{i}"
+        n = check_mermaid(r, where, m.group(1))
+        if n is not None:
+            seq_counts.append((where, n))
+        if mmdc:
+            render_with_mmdc(r, where, m.group(1), mmdc)
+    # Cross-check: a sequence's message count should match the badges of the figure the doc embeds.
+    linked = re.findall(r"\(([^)\s]+?\.drawio)(?:\.svg)?\)", text)
+    for ref in linked:
+        target = (path.parent / ref).resolve()
+        badges = drawio_badges.get(target)
+        if badges is None:
+            continue
+        for where, n in seq_counts:
+            if n != badges:
+                r.warn(where, f"sequence has {n} numbered messages but {ref} has {badges} badges")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("paths", nargs="*")
+    ap.add_argument("--tokens", nargs="*", default=[], help="extra files whose hex colours are allowed")
+    ap.add_argument("--decompress", metavar="FILE", help="print a compressed .drawio as plain XML and exit")
+    a = ap.parse_args()
+
+    if a.decompress:
+        root = ET.parse(a.decompress).getroot()
+        for d in root.findall("diagram"):
+            model, compressed = decode_diagram(d)
+            if compressed:
+                d.text = None
+                d.append(model)
+        print(ET.tostring(root, encoding="unicode"))
+        return 0
+    if not a.paths:
+        ap.error("give at least one path")
+
+    r = Report()
+    palette = load_palette(a.tokens)
+    files = []
+    for p in map(Path, a.paths):
+        if p.is_dir():
+            files += sorted(p.rglob("*.drawio")) + sorted(p.rglob("*.md"))
+        elif p.exists():
+            files.append(p)
+        else:
+            r.error(str(p), "path does not exist")
+
+    drawio_badges = {}
+    for f in files:
+        if f.suffix == ".drawio":
+            drawio_badges[f.resolve()] = check_drawio(r, f, palette)
+    mmdc = shutil.which("mmdc")
+    for f in files:
+        if f.suffix == ".md":
+            check_markdown(r, f, mmdc, drawio_badges)
+
+    print(f"check_diagrams: {r.errors} error(s), {r.warnings} warning(s); "
+          f"mermaid syntax {'checked with mmdc' if mmdc else 'NOT checked (mmdc not installed)'}")
+    return 1 if r.errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
