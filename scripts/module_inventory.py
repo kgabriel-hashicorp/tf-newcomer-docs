@@ -2,13 +2,15 @@
 """Inventory a Terraform module for tf-newcomer-docs (SKILL.md step 2).
 
 Usage:
-  module_inventory.py <module-dir> [--repo-root DIR] [--groups FILE.json] [--tables]
+  module_inventory.py <module-dir> [--repo-root DIR] [--groups FILE.json] [--shown N] [--tables]
 
-Prints, from the code itself:
-  - requirements (required_version, required_providers), and whether the module has a provider block
-  - counts of variables, outputs, resources and data sources: use these numbers, never estimates
-  - every variable with its short type, default, sensitive/validation flags and whether it is UNUSED
-  - resources and data sources, with count/for_each
+Parsing comes from `terraform-docs json` (required: `brew install terraform-docs`). This script
+adds only the checks terraform-docs doesn't do:
+  - counts of variables, outputs, resources and data sources (from terraform-docs): use these
+    numbers, never estimates
+  - each variable's sensitive/validation flags, and UNUSED variables (no `var.<name>` outside
+    the variable's own block)
+  - count/for_each on each resource, for the "What it creates" table
   - signs that the module is a copy of a public module (provider_meta user agent, upstream names)
   - example callers: each relative `source` resolved; BROKEN when a file in the module's own
     examples does not resolve to the module; callers elsewhere under --repo-root
@@ -16,18 +18,20 @@ Prints, from the code itself:
 
 --groups FILE.json  Assign every variable to one figure input group. Each value is either a list of
                     variable names, or {"shown": N, "vars": [...]} when the figure lists the first N.
-                    A plain list uses --shown. Checks each variable is in exactly one group and
-                    prints the "+N more" count for each box.
+                    Checks each variable is in exactly one group and prints each box's "+N more".
 --shown N           Default number of names a box lists before "+N more" (default 6).
---tables            Print Inputs and Outputs tables (terraform-docs column order, short types).
+--tables            Print Inputs and Outputs tables from terraform-docs data, in terraform-docs
+                    column order with short types (`map(object)`, not the full object type).
 
-Standard library only. Parses HCL with a brace matcher, which handles the module layouts this
-skill meets; it is not a full HCL parser.
+Block bodies are found by the `terraform fmt` convention: a top-level block ends at the first
+line that is exactly `}`.
 """
 import argparse
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -36,8 +40,8 @@ SECRET_PATTERNS = [
     (re.compile(r"\bhvb\.[A-Za-z0-9_-]{20,}"), "Vault batch token"),
     (re.compile(r"\b(AKIA|ASIA)[0-9A-Z]{16}\b"), "AWS access key ID"),
     (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"), "private key"),
-    # Literals that mix letters and digits, contain no path or URL characters, and sit in a
-    # default or a credential-named attribute. Paths (/aws/service/...) and URLs are skipped.
+    # Literals that mix letters and digits, with no path or URL characters, in a default or a
+    # credential-named attribute. Paths (/aws/service/...) and URLs are skipped.
     (re.compile(r'^\s*default\s*=\s*"(?=[^"]*[0-9])(?=[^"]*[A-Za-z])[A-Za-z0-9+_=.-]{24,}"', re.M),
      "long literal default (check it isn't a credential)"),
     (re.compile(r'^\s*[a-z_]*(password|secret|token|secret_key|access_key)\s*=\s*"(?=[^"]*[0-9])(?=[^"]*[A-Za-z])[A-Za-z0-9+_=./-]{8,}"', re.M | re.I),
@@ -56,56 +60,33 @@ def read(p):
         return ""
 
 
-def match_brace(t, i):
-    """Index just past the '}' matching the '{' at t[i-1]. Skips strings, comments and heredocs."""
-    depth, n = 1, len(t)
-    while i < n and depth:
-        c = t[i]
-        if c == '"':
-            i += 1
-            while i < n and t[i] != '"':
-                i += 2 if t[i] == "\\" else 1
-        elif c == "#" or t.startswith("//", i):
-            i = t.find("\n", i)
-            i = n if i < 0 else i
-        elif t.startswith("/*", i):
-            i = t.find("*/", i)
-            i = n if i < 0 else i + 1
-        elif t.startswith("<<", i):
-            m = re.match(r"<<-?([A-Z_]+)\n", t[i:])
-            if m:
-                end = re.search(r"^\s*%s\s*$" % m.group(1), t[i + m.end():], re.M)
-                i = i + m.end() + (end.end() if end else len(t))
-                continue
-        elif c == "{":
-            depth += 1
-        elif c == "}":
-            depth -= 1
-        i += 1
-    return i
+def terraform_docs(mod):
+    exe = shutil.which("terraform-docs")
+    if not exe:
+        sys.exit("terraform-docs is required: brew install terraform-docs (or see https://terraform-docs.io)")
+    p = subprocess.run([exe, "json", "--sort=false", str(mod)], capture_output=True, text=True)
+    if p.returncode != 0:
+        sys.exit(f"terraform-docs failed: {p.stderr.strip()}")
+    return json.loads(p.stdout)
 
 
-def blocks(text, kind, labels=1):
-    """[(label(s), body)] for top-level blocks like `variable "x" {` or `resource "t" "n" {`."""
-    pat = r'^%s%s\s*\{' % (kind, r'\s+"([^"]+)"' * labels)
-    out = []
-    for m in re.finditer(pat, text, re.M):
-        end = match_brace(text, m.end())
-        out.append((m.groups() if labels > 1 else m.group(1), text[m.start():end]))
-    return out
-
-
-def top_attr(body, key):
-    m = re.search(r"^\s{2}%s\s*=\s*(.*)$" % key, body, re.M)
+def block(text, header_re):
+    """Body of the top-level block whose header matches, up to the first line that is exactly '}'."""
+    m = re.search(header_re, text, re.M)
     if not m:
-        return None
-    v = m.group(1).strip()
-    sm = re.match(r'"((?:[^"\\]|\\.)*)"', v)
-    return sm.group(1) if sm else v
+        return ""
+    end = re.search(r"^\}\s*$", text[m.end():], re.M)
+    return text[m.start(): m.end() + (end.end() if end else len(text))]
 
 
-def short_type(body):
-    t = top_attr(body, "type") or "any"
+def all_blocks(text, kind):
+    for m in re.finditer(r'^%s\s+"[^"]+"' % kind, text, re.M):
+        end = re.search(r"^\}\s*$", text[m.end():], re.M)
+        yield m.start(), text[m.start(): m.end() + (end.end() if end else len(text))]
+
+
+def short_type(t):
+    t = " ".join((t or "any").split())
     for pre, name in (("map(object", "map(object)"), ("list(object", "list(object)"),
                       ("set(object", "set(object)"), ("object(", "object"), ("tuple(", "tuple")):
         if t.startswith(pre):
@@ -113,90 +94,56 @@ def short_type(body):
     return t
 
 
-def short_default(body):
-    m = re.search(r"^\s{2}default\s*=\s*(.*)$", body, re.M)
-    if not m:
-        return None
-    d = m.group(1).strip()
-    if d in ("{", "["):
-        return "`{...}` (see `variables.tf`)" if d == "{" else "`[...]` (see `variables.tf`)"
+def fmt_default(inp):
+    if inp["required"]:
+        return "n/a"
+    d = inp["default"]
+    if d is None:
+        return "`null`"
+    if isinstance(d, bool):
+        return f"`{str(d).lower()}`"
+    if isinstance(d, str):
+        return f'`"{d}"`'
+    if isinstance(d, (dict, list)):
+        if not d:
+            return "`{}`" if isinstance(d, dict) else "`[]`"
+        return "`{...}` (see `variables.tf`)" if isinstance(d, dict) else "`[...]` (see `variables.tf`)"
     return f"`{d}`"
 
 
-def description(body):
-    d = top_attr(body, "description")
-    if d and d.startswith("<<"):
-        m = re.search(r"<<-?([A-Z_]+)\n(.*?)^\s*\1\s*$", body, re.M | re.S)
-        d = " ".join(m.group(2).split()) if m else ""
-    return (d or "").replace("|", "\\|")
+def one_line(s):
+    return " ".join((s or "").split()).replace("|", "\\|")
 
 
-def tf_files(d):
-    return sorted(p for p in Path(d).glob("*.tf"))
-
-
-def inventory(mod):
-    files = {p: read(p) for p in tf_files(mod)}
-    allt = "\n".join(files.values())
-    vars_, outs, res, data = [], [], [], []
-    for p, t in files.items():
-        vars_ += [(n, b, p) for n, b in blocks(t, "variable")]
-        outs += [(n, b, p) for n, b in blocks(t, "output")]
-        res += [(n, b, p) for n, b in blocks(t, "resource", 2)]
-        data += [(n, b, p) for n, b in blocks(t, "data", 2)]
-    return files, allt, vars_, outs, res, data
-
-
-def used(name, own_body, allt):
-    rest = allt.replace(own_body, "", 1)
-    return re.search(r"\bvar\.%s\b" % re.escape(name), rest) is not None
-
-
-def find_tf(root, skip):
+def find_tf(root):
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in (".git", ".terraform", "node_modules")]
         for f in filenames:
-            p = Path(dirpath) / f
-            if f.endswith(".tf") and not str(p).startswith(skip):
-                yield p
+            if f.endswith(".tf"):
+                yield Path(dirpath) / f
 
 
 def callers(mod, repo_root):
     """(file, line, source, resolved, ok) for module blocks with relative sources."""
-    mod = mod.resolve()
     own = [mod / d for d in ("examples", "_examples", "example", "tests") if (mod / d).is_dir()]
-    scan = set(own)
-    if repo_root:
-        scan.add(Path(repo_root).resolve())
+    roots = set(own) | ({Path(repo_root).resolve()} if repo_root else set())
     seen, out = set(), []
-    for root in scan:
-        for p in find_tf(root, str(mod) + os.sep + ".terraform"):
+    for root in roots:
+        for p in find_tf(root):
             if p in seen or p.parent == mod:
                 continue
             seen.add(p)
             t = read(p)
-            for m in re.finditer(r'^module\s+"[^"]+"\s*\{', t, re.M):
-                body = t[m.start():match_brace(t, m.end())]
-                src = top_attr(body, "source")
-                if not src or not src.startswith((".", "/")):
+            for start, b in all_blocks(t, "module"):
+                sm = re.search(r'^\s*source\s*=\s*"([^"]+)"', b, re.M)
+                if not sm or not sm.group(1).startswith((".", "/")):
                     continue
-                target = (p.parent / src).resolve()
+                target = (p.parent / sm.group(1)).resolve()
                 in_own = any(str(p).startswith(str(o) + os.sep) for o in own)
                 points_here = target == mod or str(target).startswith(str(mod) + os.sep)
                 if in_own or points_here:
-                    line = t[: m.start()].count("\n") + 1
-                    out.append((p, line, src, target, points_here))
+                    out.append((p, t[:start].count("\n") + 1, sm.group(1), target, points_here))
     return out
-
-
-def secrets(paths):
-    hits = []
-    for p in paths:
-        t = read(p)
-        for rx, kind in SECRET_PATTERNS:
-            for m in rx.finditer(t):
-                hits.append((p, t[: m.start()].count("\n") + 1, kind))
-    return hits
 
 
 def main():
@@ -208,8 +155,35 @@ def main():
     ap.add_argument("--tables", action="store_true")
     a = ap.parse_args()
     mod = Path(a.module).resolve()
-    if not tf_files(mod):
+    tf = sorted(mod.glob("*.tf"))
+    if not tf:
         sys.exit(f"no .tf files in {mod}")
+    docs = terraform_docs(mod)
+    files = {p: read(p) for p in tf}
+    allt = "\n".join(files.values())
+    inputs, outputs = docs["inputs"], docs["outputs"]
+    managed = [r for r in docs["resources"] if r["mode"] == "managed"]
+    data = [r for r in docs["resources"] if r["mode"] == "data"]
+
+    def var_block(n):
+        return block(allt, r'^variable\s+"%s"\s*\{' % re.escape(n))
+
+    def out_block(n):
+        return block(allt, r'^output\s+"%s"\s*\{' % re.escape(n))
+
+    def sensitive(b):
+        return re.search(r"^\s{2}sensitive\s*=\s*true", b, re.M) is not None
+
+    if a.tables:
+        print("## Inputs\n\n| Name | Description | Type | Default | Required |\n| --- | --- | --- | --- | --- |")
+        for i in inputs:
+            print(f"| {i['name']} | {one_line(i['description'])} | `{short_type(i['type'])}` | {fmt_default(i)} | {'yes' if i['required'] else 'no'} |")
+        print("\n## Outputs\n\n| Name | Description |\n| --- | --- |")
+        for o in outputs:
+            sens = " Sensitive." if sensitive(out_block(o["name"])) else ""
+            print(f"| {o['name']} | {one_line(o['description'])}{sens} |")
+        return 0
+
     repo_root = a.repo_root
     if repo_root is None:
         d = mod
@@ -217,51 +191,41 @@ def main():
             d = d.parent
         repo_root = str(d) if (d / ".git").exists() else None
 
-    files, allt, vars_, outs, res, data = inventory(mod)
+    print("== Requirements (terraform-docs)")
+    for r in docs["requirements"]:
+        print(f"{r['name']} {r.get('version') or '(any)'}")
+    has_provider = re.search(r'^provider\s+"', allt, re.M) is not None
+    print("provider block in module: " + ("yes" if has_provider else "no"))
 
-    if a.tables:
-        print("## Inputs\n\n| Name | Description | Type | Default | Required |\n| --- | --- | --- | --- | --- |")
-        for n, b, _ in vars_:
-            d = short_default(b)
-            print(f"| {n} | {description(b)} | `{short_type(b)}` | {d or 'n/a'} | {'no' if d else 'yes'} |")
-        print("\n## Outputs\n\n| Name | Description |\n| --- | --- |")
-        for n, b, _ in outs:
-            sens = " Sensitive." if re.search(r"^\s{2}sensitive\s*=\s*true", b, re.M) else ""
-            print(f"| {n} | {description(b)}{sens} |")
-        return 0
-
-    rv = re.search(r'required_version\s*=\s*"([^"]+)"', allt)
-    print("== Requirements")
-    print(f"terraform {rv.group(1) if rv else '(not set)'}")
-    for m in re.finditer(r'^\s+([a-z0-9_-]+)\s*=\s*\{\s*\n\s*source\s*=\s*"([^"]+)"\s*\n\s*version\s*=\s*"([^"]+)"', allt, re.M):
-        print(f"{m.group(1)} ({m.group(2)}) {m.group(3)}")
-    print(f"provider block in module: {'yes' if re.search(r'^provider\\s+\"', allt, re.M) else 'no'}")
-
-    unused = [n for n, b, _ in vars_ if not used(n, b, allt)]
+    unused = []
+    for i in inputs:
+        b = var_block(i["name"])
+        if not re.search(r"\bvar\.%s\b" % re.escape(i["name"]), allt.replace(b, "", 1)):
+            unused.append(i["name"])
     print("\n== Counts (use these numbers)")
-    print(f"variables {len(vars_)} | outputs {len(outs)} | resources {len(res)} | data sources {len(data)} | unused variables {len(unused)}")
+    print(f"variables {len(inputs)} | outputs {len(outputs)} | resources {len(managed)} | data sources {len(data)} | unused variables {len(unused)}")
 
-    print("\n== Variables")
-    for n, b, p in vars_:
-        flags = ("S" if re.search(r"^\s{2}sensitive\s*=\s*true", b, re.M) else "-") + ("V" if "validation" in b else "-")
-        d = short_default(b)
-        print(f"{n:40} {flags} {short_type(b):14} {('default ' + d) if d else 'REQUIRED':34} {'UNUSED' if n in unused else ''}")
+    print("\n== Variables (flags: S sensitive, V validation)")
+    for i in inputs:
+        b = var_block(i["name"])
+        flags = ("S" if sensitive(b) else "-") + ("V" if "validation" in b else "-")
+        print(f"{i['name']:40} {flags} {short_type(i['type']):14} {('default ' + fmt_default(i)) if not i['required'] else 'REQUIRED':34} {'UNUSED' if i['name'] in unused else ''}")
 
     print("\n== Resources and data sources")
-    for kind, items in (("resource", res), ("data", data)):
-        for (t, n), b, p in items:
-            cf = re.search(r"^\s{2}(count|for_each)\s*=\s*(.+)$", b, re.M)
-            print(f"{kind:8} {t}.{n:24} {cf.group(1) + ': ' + cf.group(2)[:70] if cf else 'always'}")
+    for r in managed + data:
+        kind = "resource" if r["mode"] == "managed" else "data"
+        b = block(allt, r'^%s\s+"%s"\s+"%s"\s*\{' % (kind, re.escape(r["type"]), re.escape(r["name"])))
+        cf = re.search(r"^\s{2}(count|for_each)\s*=\s*(.+)$", b, re.M)
+        print(f"{kind:8} {r['type']}.{r['name']:24} {cf.group(1) + ': ' + cf.group(2)[:70] if cf else 'always'}")
 
     print("\n== Outputs")
-    print(", ".join(n for n, _, _ in outs))
+    print(", ".join(o["name"] + (" (sensitive)" if sensitive(out_block(o["name"])) else "") for o in outputs))
 
     print("\n== Copied from a public module?")
     hints = [(kind, m.group(1) if m.groups() else m.group(0)) for rx, kind in UPSTREAM_HINTS for m in rx.finditer(allt)]
-    if hints:
-        for kind, val in dict.fromkeys(hints):
-            print(f"likely: {kind}: {val}  -> ask the author whether it is modified, and which upstream version")
-    else:
+    for kind, val in dict.fromkeys(hints):
+        print(f"likely: {kind}: {val}  -> ask the author whether it is modified, and which upstream version")
+    if not hints:
         print("no signs found")
 
     print("\n== Example callers")
@@ -275,8 +239,12 @@ def main():
 
     print("\n== Exposed secrets (values never printed)")
     caller_dirs = {p.parent for p, *_ in cs}
-    scan = list(files) + [q for d in caller_dirs for q in d.glob("*.tf")]
-    hits = secrets(dict.fromkeys(scan))
+    scan = dict.fromkeys(list(files) + [q for d in caller_dirs for q in d.glob("*.tf")])
+    hits = []
+    for p in scan:
+        t = read(p)
+        for rx, kind in SECRET_PATTERNS:
+            hits += [(p, t[: m.start()].count("\n") + 1, kind) for m in rx.finditer(t)]
     state = [q for d in {mod, *caller_dirs} for pat in ("*.tfstate", "*.tfstate.backup", "*.tfvars", "*.tfvars.json")
              for q in d.glob(pat)]
     for p, line, kind in hits:
@@ -290,7 +258,7 @@ def main():
         raw = json.loads(Path(a.groups).read_text())
         g = {k: (v["vars"] if isinstance(v, dict) else v) for k, v in raw.items()}
         shown = {k: (v.get("shown", a.shown) if isinstance(v, dict) else a.shown) for k, v in raw.items()}
-        names = [n for n, _, _ in vars_]
+        names = [i["name"] for i in inputs]
         placed = [n for v in g.values() for n in v]
         missing = [n for n in names if n not in placed]
         dupes = sorted({n for n in placed if placed.count(n) > 1})

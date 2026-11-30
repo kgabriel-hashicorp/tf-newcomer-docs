@@ -21,7 +21,7 @@ The reader is a **newcomer**. By default that means someone who knows Terraform 
 | `diagrams/drawio-patterns.md` | Before writing a `.drawio` file |
 | `checklist.md` | Step 7, before delivering |
 | `STYLE_PREFERENCES.md` | Every run. The house rules for voice and layout |
-| `scripts/module_inventory.py` | Steps 2, 5 and 6. Inventory, counts, unused inputs, callers, secrets, tables and figure group counts |
+| `scripts/module_inventory.py` | Steps 2, 5 and 6. Reads the module with `terraform-docs`, then adds unused inputs, callers, secrets, short-type tables and figure group counts |
 | `scripts/check_diagrams.py` | Step 7. Validates `.drawio` and `.drawio.svg` files and Mermaid blocks |
 | `examples/module-io.drawio`, `examples/module-io-large.drawio` | Before laying out a module figure. The large one shows grouped inputs, `+N more` and several resources |
 | `examples/tfc-vault-aws.*` | Before laying out a workflow figure. Shows a step list, Mermaid sequence and draw.io badges that agree |
@@ -40,13 +40,13 @@ Done when you can say in one sentence what the reader will have at the end, e.g.
 
 ### 2. Read the repo
 
-Build an **inventory** from the code itself, not from an existing README. A README may be stale. For a module, start with the inventory script:
+Build an **inventory** from the code itself, not from an existing README. A README may be stale. For a module, start with the inventory script. It reads the module through `terraform-docs json`, so `terraform-docs` must be installed (`brew install terraform-docs`):
 
 ```shell
 python3 <skill-dir>/scripts/module_inventory.py <module-dir>
 ```
 
-It prints the requirements, the **counts** of variables, outputs, resources and data sources, every variable with its type, default and flags, the resources with their `count`/`for_each`, and four checks:
+From `terraform-docs` it takes the requirements and the **counts** of variables, outputs, resources and data sources. It adds each variable's sensitive and validation flags, each resource's `count`/`for_each`, and four checks `terraform-docs` doesn't do:
 
 - **Unused inputs**: variables that no resource, local or output references, ignoring the variable's own `validation`. List them, because callers will expect them to work.
 - **Copied modules**: signs that the module is a copy of a public module, such as an upstream `provider_meta` user agent. Ask the author whether it's modified and which version it came from.
@@ -81,7 +81,7 @@ Done when every step names a component that is in the inventory, and no componen
 
 Fill the template from step 1. Follow `STYLE_PREFERENCES.md`. Keep the template's section order and leave out conditional sections that don't apply: a short, accurate README beats a long one. Define each concept the first time it appears, in plain words. Every code block must work when pasted. Give authentication one generic sentence, unless the author asked for detail. If the subject holds data (a mount, a bucket, a database), say what removing it deletes.
 
-Generate the Inputs and Outputs tables with `module_inventory.py <module-dir> --tables`, which gives terraform-docs column order with short types. If the repo already uses `terraform-docs` (it has a `.terraform-docs.yml`, or READMEs with `<!-- BEGIN_TF_DOCS -->` markers), use `terraform-docs` with that config instead, so the README matches the rest of the repo. Never retype the tables by hand.
+Generate the Inputs and Outputs tables with `module_inventory.py <module-dir> --tables`. It renders `terraform-docs` data in terraform-docs column order, but with short types (`map(object)` rather than the full object type). If the repo already uses `terraform-docs` (it has a `.terraform-docs.yml`, or READMEs with `<!-- BEGIN_TF_DOCS -->` markers), use `terraform-docs` with that config instead, so the README matches the rest of the repo. Never retype the tables by hand.
 
 Module outputs reach callers as `module.<name>.<output>`. `terraform output` shows only the root configuration's outputs, so don't tell readers to use it for module outputs.
 

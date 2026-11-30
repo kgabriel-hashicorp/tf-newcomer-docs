@@ -45,9 +45,15 @@ If you edit a figure by hand, that file becomes the source of truth. The skill a
 | `diagrams/` | Style tokens (HVD palette), Mermaid and draw.io patterns |
 | `interview-questions.md` | What to ask the author, with defaults |
 | `checklist.md` | Pre-delivery checks |
-| `scripts/module_inventory.py` | Module inventory from the code: counts, unused inputs, example callers, secret candidates, reference tables and figure group counts (Python 3, stdlib only) |
+| `scripts/module_inventory.py` | Module inventory: reads the module with `terraform-docs`, then adds unused inputs, example callers, secret candidates, short-type reference tables and figure group counts |
 | `scripts/check_diagrams.py` | Validator for `.drawio` and `.drawio.svg` files and Mermaid blocks (Python 3, stdlib only) |
 | `examples/` | Two worked module figures (small and large), plus a TFC → Vault → AWS figure with its matching step list |
+
+## Required tools
+
+- Python 3.9 or later. The scripts use only the standard library.
+- [terraform-docs](https://terraform-docs.io) (`brew install terraform-docs`). `scripts/module_inventory.py` reads modules through it.
+- Terraform, to validate the HCL in generated docs.
 
 ## Optional tools
 
