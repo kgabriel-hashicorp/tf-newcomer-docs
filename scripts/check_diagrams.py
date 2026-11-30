@@ -30,6 +30,8 @@ MAX_LABEL_WORDS, MAX_LABEL_CHARS = 3, 24
 MAX_CONTAINER_WORDS, MAX_CONTAINER_CHARS = 4, 32
 MAX_LIST_LINES, MAX_LIST_LINE_CHARS = 12, 40
 DRAWIO_MAX_COMPONENTS, DRAWIO_MAX_EDGES, DRAWIO_MAX_BOUNDARIES, DRAWIO_MAX_BADGES = 12, 14, 3, 10
+# Module figure (has tfnd=list boxes): <= 4 input groups + 6 resources + 8 outputs, no boundaries, no badges.
+MODULE_MAX_COMPONENTS, MODULE_MAX_EDGES = 18, 14
 FLOW_MAX_NODES = 9
 SEQ_MAX_PARTICIPANTS, SEQ_MAX_MESSAGES, SEQ_MAX_BLOCKS = 5, 12, 1
 
@@ -171,6 +173,7 @@ def check_model(r, where, model, palette):
             children.setdefault(p, []).append(c)
 
     components = edges = boundaries = 0
+    is_module = any(parse_style(c.get("style")).get("tfnd") == "list" for c in cells)
     badges = []
     for c in cells:
         cid = c.get("id")
@@ -225,12 +228,17 @@ def check_model(r, where, model, palette):
             components += 1
             check_label(r, cw, label, MAX_LABEL_WORDS, MAX_LABEL_CHARS)
 
-    if components > DRAWIO_MAX_COMPONENTS:
-        r.warn(where, f"{components} components (budget {DRAWIO_MAX_COMPONENTS}); split into overview + detail")
-    if edges > DRAWIO_MAX_EDGES:
-        r.warn(where, f"{edges} connectors (budget {DRAWIO_MAX_EDGES})")
-    if boundaries > DRAWIO_MAX_BOUNDARIES:
-        r.warn(where, f"{boundaries} dashed boundaries (budget {DRAWIO_MAX_BOUNDARIES})")
+    kind = "module figure" if is_module else "workflow figure"
+    max_c = MODULE_MAX_COMPONENTS if is_module else DRAWIO_MAX_COMPONENTS
+    max_e = MODULE_MAX_EDGES if is_module else DRAWIO_MAX_EDGES
+    if components > max_c:
+        r.warn(where, f"{components} components ({kind} budget {max_c}); split into overview + detail")
+    if edges > max_e:
+        r.warn(where, f"{edges} connectors ({kind} budget {max_e})")
+    if boundaries > (0 if is_module else DRAWIO_MAX_BOUNDARIES):
+        r.warn(where, f"{boundaries} dashed boundaries ({kind} budget {0 if is_module else DRAWIO_MAX_BOUNDARIES})")
+    if is_module and badges:
+        r.warn(where, "module figures have no step badges; badges belong to workflow figures")
 
     if not badges:
         return None

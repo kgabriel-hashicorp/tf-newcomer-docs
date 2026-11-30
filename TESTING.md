@@ -7,7 +7,7 @@ How we test the skill and what each run found. Name test subjects generically (e
 | # | Subject | Kind | What it tests |
 |---|---|---|---|
 | S1 | Vault KV v2 secrets engine module (1 resource, 15 variables, 2 outputs, one example caller) | Small module | The basic module path, inputs and outputs tables, catching variables that are declared but never used |
-| S2 | A larger module with `examples/`, validations and sensitive outputs | Large module | Completeness, diagram size limits |
+| S2 | AWS EC2 instance module, based on a public community module (13 resources, 4 data sources, 82 inputs, 30 outputs) | Large module | Completeness, input grouping, laying out a module figure from scratch |
 | S3 | TFC + Vault JWT auth + AWS secrets engine | Workflow | Workflow template, sequence numbering, draw.io badges, trust-boundary troubleshooting |
 | S4 | A repo whose README is stale or wrong | Module | Trusts the code over the old README |
 
@@ -36,7 +36,8 @@ How we test the skill and what each run found. Name test subjects generically (e
 | Run | Date | Subject | Skill commit | Result | Findings | Fixed in |
 |---|---|---|---|---|---|---|
 | R1 | 2026-11-30 | S1 | `dc662cd` | Pass, but with workarounds the skill doesn't spell out | F1 to F8 below | F1–F8 in the R2 changes |
-| R2 | 2026-11-30 | S1 | R2 changes (uncommitted) | Pass. Matches the author's preferred README in structure | F9 to F13 below | All in the R2 changes |
+| R2 | 2026-11-30 | S1 | `0ec0773` | Pass. Matches the author's preferred README in structure | F9 to F13 below | All in `0ec0773` |
+| R3 | 2026-11-30 | S2 | `0ec0773` | Pass after rework. One figure redo, one factual error caught by the checklist | F14 to F21 below | All in the R3 changes |
 
 ### R1 findings (S1, KV v2 module)
 
@@ -66,4 +67,23 @@ Same subject and interview answers as R1. Output: 803-word README in the templat
 | F12 | The module figure's legend box repeated the dashed box's own "No effect yet" title | **Fixed:** removed from the pattern and the example |
 | F13 | The module ended up with both `.drawio` and `.drawio.svg`, two copies that drift apart once either is edited. The preferred README keeps one file | **Fixed:** after a successful export the skill deletes the `.drawio` and keeps the `.drawio.svg`, which embeds the full diagram. The checker now reads `.drawio.svg` files |
 | F10 | The unused-input search counted `var.secrets` as used, because its own `validation` block references it | Step 2 now ignores references inside a variable's own block |
+
+### R3 findings (S2, EC2 module)
+
+Fresh run on a module the skill hadn't seen. Interview: one round, all defaults accepted. Output: README (about 610 words of prose, plus the 82-row Inputs and 30-row Outputs tables) and `diagrams/terraform-aws-ec2.drawio.svg`. The Usage HCL passes `init -backend=false`, `validate` and `fmt -check`. The checker reports 0 errors and 1 warning (F14). The figure was rendered and checked by eye.
+
+| # | Finding | Proposed fix |
+|---|---|---|
+| F14 | The checker applies the workflow figure's 12-component budget to module figures (17 components here, within the module budget of 4 + 6 + 8) | Treat a figure with `tfnd=list` cells as a module figure, and check its own budget instead |
+| F15 | The interview stated 87 inputs and 29 outputs from eyeballing. The real counts are 82 and 30 | Step 2: get every count from a command (`grep -c '^variable "'`), never from an estimate |
+| F16 | The first module-figure layout ran several input groups into one connector trunk, which made the wiring unreadable. Outputs were connected inconsistently | Pattern: put each input group level with the resource it mainly feeds, give it one connector, and describe secondary links in prose. Connect every output shown |
+| F17 | The "+N more" counts in the figure were computed by hand and one was wrong (40 vs 39) | Compute them from `variables.tf` with a script. A shipped table script (F19) can do this |
+| F18 | The README said `terraform output` shows the module's outputs, but it only shows the root configuration's outputs. Caught on the checklist pass | Checklist item: callers read module outputs as `module.<name>.<output>` |
+| F19 | 82 inputs were only practical to tabulate with an ad-hoc script, even though `terraform-docs` was installed. The skill never mentions it | **Fixed:** `terraform-docs` is now required, and `module_inventory.py` reads the module through `terraform-docs json --sort=false` instead of parsing HCL itself. The script keeps only what `terraform-docs` doesn't do: unused inputs, sensitive and validation flags on inputs, `count`/`for_each`, callers, copied-module signs, secrets, group counts, and rendering tables with short types (its own markdown writes object types out in full as `<pre>` blocks). Repos that already use `terraform-docs` (`.terraform-docs.yml` or `BEGIN_TF_DOCS` markers) use its markdown output directly |
+| F20 | The module is a copy of a public community module. Spotting that (from `provider_meta`) and asking about it shaped the README | Step 2: detect copied or vendored modules (`provider_meta` user agent, upstream file headers). Interview: ask whether it's modified and which version |
+| F21 | The repo's example calls the module with a `source` path that resolves outside it, so it can't run. Found by hand | Step 2: resolve each example caller's relative `source` and check it points at the module. Report any that don't, and don't link a broken example |
+
+**R3 fixes:** `scripts/module_inventory.py` now does the step 2 inventory from the code. It prints counts (F15), unused inputs, copied-module signs (F20), resolved example callers with `BROKEN` flags (F21), and secret candidates and state files without printing values. It also writes the reference tables (F19), and with `--groups` it checks figure groups and gives the `+N more` counts (F17). It was tested on S1 (4 unused inputs, the real repo's hardcoded token and state files caught) and S2 (82/30 counts, 12 `BROKEN` callers, the upstream user agent), and its tables match R3's row for row. The checker uses module-figure budgets when a figure has list boxes (F14). The module-figure pattern requires one row and one connector per input group, with every shown output connected (F16), and `examples/module-io-large.drawio` shows it. The checklist covers module outputs (F18), counts and broken callers.
+
+**F19 follow-up (author's suggestion):** the author asked whether `terraform-docs` could replace the script's own HCL parsing, to avoid maintaining it. It does: `terraform-docs json` gave the same counts (82/30/13/4) from a real HCL parser. The script dropped its parser (312 to 280 lines). Before and after, on S1, S2 and the real KV module, every check and both tables were identical, once `--sort=false` kept definition order. Testing with a minimal PATH also showed that the scripts failed to parse under macOS's built-in Python 3.9, because an f-string contained a backslash, which needs Python 3.12. Both scripts now compile and run under 3.9.
 
