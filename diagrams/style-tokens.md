@@ -36,7 +36,7 @@ Light is the default. Make a dark draw.io variant only if the author asks for on
 | Identifier | JetBrains Mono | 13 px | Only for literal identifiers: `run_phase`, `aws/creds/deploy`, `terraform apply` |
 | Badge number | Inter Bold | 12 px | `badgetext` on `badge` |
 
-draw.io has no medium weight, so Inter Medium renders as Regular there.
+draw.io has no medium weight, so Inter Medium renders as Regular there. Always write the font as a fallback list: `fontFamily=Inter,Helvetica Neue,Helvetica,Arial,sans-serif;` (and `JetBrains Mono,SF Mono,Menlo,monospace` for identifiers). GitHub shows exported SVGs as images, which can't load web fonts. With `Inter` alone, a viewer without Inter installed falls back to a serif font.
 
 ## Geometry (draw.io)
 
@@ -69,11 +69,12 @@ These come from the three references and from what a newcomer can take in at onc
 
 | Figure | Components | Connectors | Boundaries | Steps / messages |
 |---|---|---|---|---|
-| Module flowchart | ≤ 9 | ≤ 12 | ≤ 2 | n/a |
+| Module figure (draw.io) | ≤ 4 input groups, ≤ 6 resources, ≤ 8 outputs | ≤ 14 | 0 | n/a |
+| Module flowchart (Mermaid, optional) | ≤ 9 | ≤ 12 | ≤ 2 | n/a |
 | Workflow architecture (draw.io) | ≤ 12 | ≤ 14 | ≤ 3 | ≤ 10 badges |
 | Sequence (Mermaid) | ≤ 5 participants | ≤ 12 messages | n/a | 1 `alt` or `opt` block, no nesting |
 
-Labels: no more than 3 words or 24 characters for components, and no more than 3 words for connectors. Never use a sentence.
+Labels: no more than 3 words or 24 characters for components, and no more than 3 words for connectors. Never use a sentence. The exception is list boxes in a module figure: up to 12 lines of 40 characters or fewer, each a variable name, a resource address or a short fact.
 
 When a figure is over budget, cut in this order and record each cut in the fidelity ledger:
 1. Duplicates. Draw `Workspace ×N` once.

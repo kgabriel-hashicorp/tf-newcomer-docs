@@ -7,33 +7,39 @@ Run `scripts/check_diagrams.py` first, then go through every item below. An item
 - [ ] Every fact (version constraint, variable, default, role name, mount path, environment variable) traces back to a repo file, an author answer or developer.hashicorp.com.
 - [ ] Every variable and output in the code appears in the Inputs and Outputs tables, and no table lists one the code doesn't have.
 - [ ] No credentials, account IDs, org slugs or tokens appear. Every placeholder looks like `<this>`.
+- [ ] Any exposed secrets found in the repo were reported to the author by file name, never by value.
+- [ ] Every unused input (declared, but referenced by no resource, local or output) is labelled as having no effect.
+- [ ] Every CLI command and flag in the doc exists in the tool version the doc states. For example, `vault kv put -mount=` needs Vault 1.11 or later.
+- [ ] Every HCL block passed `terraform init -backend=false`, `validate` and `fmt -check`, or the delivery note says Terraform wasn't available.
 
-## Newcomer path
+## Reader path
 
 - [ ] The first line is the story sentence: what the reader will have at the end.
-- [ ] Each prerequisite comes with a command that checks it and the expected result.
-- [ ] Every Terraform term is defined where it first appears (module, provider, plan, apply, state, workspace, variable set...).
+- [ ] The template's section order is kept, and every conditional section that doesn't apply has been removed.
+- [ ] Each concept is defined in plain words where it first appears.
 - [ ] Every command block runs as written, apart from placeholders that are explained right after it.
-- [ ] Every command that changes something is followed by its expected output or a success signal.
-- [ ] Clean up undoes everything the doc had the reader create.
-- [ ] Troubleshooting quotes exact error text. In a workflow doc, there is at least one entry per trust boundary.
+- [ ] Authentication gets one generic sentence (or the detail the author asked for), with no credentials.
+- [ ] If the subject holds data, the doc says what removing it deletes.
+- [ ] Existing docs were handled the way the author chose (overwrite, merge or alongside). Nothing uncommitted was overwritten without asking.
+- [ ] For readers new to Terraform only: prerequisites come with commands that check them, each changing command is followed by its expected output, and Troubleshooting quotes exact error text. In a workflow doc, Troubleshooting has at least one entry per trust boundary.
 
 ## Doc and diagram are one artifact
 
-- [ ] The doc's numbered steps, the Mermaid `autonumber` messages and the draw.io badges agree number for number.
+- [ ] Workflow: the doc's numbered steps, the Mermaid `autonumber` messages and the draw.io badges agree number for number.
+- [ ] Module: the figure's input groups, resources and outputs match the Inputs, What it creates and Outputs tables.
 - [ ] Every component label in both diagrams uses the exact name the doc uses. Nothing appears in a diagram that the doc doesn't name.
-- [ ] Each diagram sits directly above the steps it illustrates.
-- [ ] The README embeds the exported `.drawio.svg`. If the export was skipped, it links the `.drawio` file and the delivery note says so.
+- [ ] Each diagram sits directly above the text that walks through it.
+- [ ] Every draw.io figure is embedded as an exported `.drawio.svg`. If the export was skipped, the doc links the `.drawio` file and the delivery note says so.
 
 ## Diagram quality
 
 - [ ] Purple is used only for HCP Terraform or Terraform Enterprise features.
 - [ ] Each diagram is within its budget in `diagrams/style-tokens.md`, or was split. Every cut is in the fidelity ledger.
-- [ ] Labels are one to three words, verbs appear only on connectors, and there are no sentences.
+- [ ] Labels are one to three words, verbs appear only on connectors, and there are no sentences. Module-figure list boxes are the only place lists are allowed.
 - [ ] No connector runs through a component or a label. Check by opening the file in draw.io or viewing the exported SVG. If you couldn't render it, mark this item unverified.
 - [ ] Flow reads in one direction (left to right by default), and nothing touches the canvas edge.
 - [ ] Remove test: no node, connector or label could be removed without the reader losing something.
 
 ## Delivery note
 
-- [ ] Lists the files written, the step-to-badge mapping, the fidelity ledger, unconfirmed defaults, and unsourced facts.
+- [ ] Lists the files written, the step-to-badge mapping (workflows), the fidelity ledger, unconfirmed defaults, unsourced facts, and any exposed secrets.
