@@ -214,9 +214,14 @@ def main():
     print("\n== Resources and data sources")
     for r in managed + data:
         kind = "resource" if r["mode"] == "managed" else "data"
-        b = block(allt, r'^%s\s+"%s"\s+"%s"\s*\{' % (kind, re.escape(r["type"]), re.escape(r["name"])))
+        # terraform-docs splits "tfe_variable_set" into provider "tfe" and type "variable_set"
+        rtype = r["type"] if r["type"].startswith(r["provider"] + "_") else r["provider"] + "_" + r["type"]
+        b = block(allt, r'^%s\s+"%s"\s+"%s"\s*\{' % (kind, re.escape(rtype), re.escape(r["name"])))
+        if not b:
+            print(f"{kind:8} {rtype + '.' + r['name']:52} NOT FOUND in the .tf files: check by hand")
+            continue
         cf = re.search(r"^\s{2}(count|for_each)\s*=\s*(.+)$", b, re.M)
-        print(f"{kind:8} {r['type']}.{r['name']:24} {cf.group(1) + ': ' + cf.group(2)[:70] if cf else 'always'}")
+        print(f"{kind:8} {rtype + '.' + r['name']:52} {cf.group(1) + ': ' + cf.group(2)[:70] if cf else 'always'}")
 
     print("\n== Outputs")
     print(", ".join(o["name"] + (" (sensitive)" if sensitive(out_block(o["name"])) else "") for o in outputs))

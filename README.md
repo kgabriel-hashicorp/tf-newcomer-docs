@@ -48,6 +48,7 @@ If you edit a figure by hand, that file becomes the source of truth. The skill a
 | `scripts/module_inventory.py` | Module inventory: reads the module with `terraform-docs`, then adds unused inputs, example callers, secret candidates, short-type reference tables and figure group counts |
 | `scripts/check_diagrams.py` | Validator for `.drawio` and `.drawio.svg` files and Mermaid blocks (Python 3, stdlib only) |
 | `examples/` | Two worked module figures (small and large), plus a TFC → Vault → AWS figure with its matching step list |
+| `tests/` | Regression test for `module_inventory.py` (`python3 tests/test_module_inventory.py`) |
 
 ## Required tools
 

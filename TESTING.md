@@ -8,7 +8,7 @@ How we test the skill and what each run found. Name test subjects generically (e
 |---|---|---|---|
 | S1 | Vault KV v2 secrets engine module (1 resource, 15 variables, 2 outputs, one example caller) | Small module | The basic module path, inputs and outputs tables, catching variables that are declared but never used |
 | S2 | AWS EC2 instance module, based on a public community module (13 resources, 4 data sources, 82 inputs, 30 outputs) | Large module | Completeness, input grouping, laying out a module figure from scratch |
-| S3 | TFC + Vault JWT auth + AWS secrets engine | Workflow | Workflow template, sequence numbering, draw.io badges, trust-boundary troubleshooting |
+| S3 | Vault config repo's TFC + Vault JWT module (11 resources, 4 data sources, 24 inputs, 7 outputs), with an existing README and diagrams | Workflow, plus merging into existing docs | Workflow template, sequence numbering, draw.io badges, trust-boundary troubleshooting, merging into existing docs |
 | S4 | A repo whose README is stale or wrong | Module | Trusts the code over the old README |
 
 ## How to run a test
@@ -37,7 +37,8 @@ How we test the skill and what each run found. Name test subjects generically (e
 |---|---|---|---|---|---|---|
 | R1 | 2026-11-30 | S1 | `dc662cd` | Pass, but with workarounds the skill doesn't spell out | F1 to F8 below | F1–F8 in the R2 changes |
 | R2 | 2026-11-30 | S1 | `0ec0773` | Pass. Matches the author's preferred README in structure | F9 to F13 below | All in `0ec0773` |
-| R3 | 2026-11-30 | S2 | `0ec0773` | Pass after rework. One figure redo, one factual error caught by the checklist | F14 to F21 below | All in the R3 changes |
+| R3 | 2026-11-30 | S2 | `0ec0773` | Pass after rework. One figure redo, one factual error caught by the checklist | F14 to F21 below | All in `9f85e3d` |
+| R4 | 2026-11-30 | S3 | `9f85e3d` | Pass. Found real bugs in the existing README's examples. One figure redo | F22 to F27 below | F22–F26 on `fix/r4-findings` (F27 needs no change) |
 
 ### R1 findings (S1, KV v2 module)
 
@@ -86,4 +87,29 @@ Fresh run on a module the skill hadn't seen. Interview: one round, all defaults 
 **R3 fixes:** `scripts/module_inventory.py` now does the step 2 inventory from the code. It prints counts (F15), unused inputs, copied-module signs (F20), resolved example callers with `BROKEN` flags (F21), and secret candidates and state files without printing values. It also writes the reference tables (F19), and with `--groups` it checks figure groups and gives the `+N more` counts (F17). It was tested on S1 (4 unused inputs, the real repo's hardcoded token and state files caught) and S2 (82/30 counts, 12 `BROKEN` callers, the upstream user agent), and its tables match R3's row for row. The checker uses module-figure budgets when a figure has list boxes (F14). The module-figure pattern requires one row and one connector per input group, with every shown output connected (F16), and `examples/module-io-large.drawio` shows it. The checklist covers module outputs (F18), counts and broken callers.
 
 **F19 follow-up (author's suggestion):** the author asked whether `terraform-docs` could replace the script's own HCL parsing, to avoid maintaining it. It does: `terraform-docs json` gave the same counts (82/30/13/4) from a real HCL parser. The script dropped its parser (312 to 280 lines). Before and after, on S1, S2 and the real KV module, every check and both tables were identical, once `--sort=false` kept definition order. Testing with a minimal PATH also showed that the scripts failed to parse under macOS's built-in Python 3.9, because an f-string contained a backslash, which needs Python 3.12. Both scripts now compile and run under 3.9.
+
+### R4 findings (S3, TFC + Vault JWT workflow)
+
+The module already had a 2,402-word README with uncommitted changes, plus a `diagrams/` folder from an earlier tool. The interview took one round, with all defaults accepted, and the author asked for the unused `policies/*.hcl` to be removed.
+
+Output:
+- a new workflow page, `docs/how-runs-authenticate.md`, with a 7-step Mermaid sequence and a draw.io figure with 7 matching badges
+- targeted README fixes, plus a link to the new page
+
+Checks:
+- Every HCL block in both docs passes `init -backend=false`, `validate` and `fmt`.
+- The checker reports 0 errors on the new files.
+- The workflow facts (token claims, environment variables, login flow) were checked against two developer.hashicorp.com pages.
+- A mocked `terraform test` proved the README's Usage examples were broken.
+
+| # | Finding | Proposed fix |
+|---|---|---|
+| F22 | `module_inventory.py` printed resource types without their provider prefix (`project_variable_set` instead of `tfe_project_variable_set`) and marked every resource `always`, because `terraform-docs` reports `type` and `provider` separately. The PR #3 regression check compared only the check lines, so it missed this | **Fixed:** the script prefixes the provider and says `NOT FOUND` instead of guessing `always` when it can't find a block. `tests/test_module_inventory.py` runs it on a fixture module and compares every section, including the resource listing. It fails against the old script |
+| F23 | Every Usage example in the existing README, and the example caller, omitted `tfc_variable_set_label`. A `precondition` fails the plan without it. `terraform validate` passes these blocks, and only a mocked `terraform test` plan showed the failure | **Fixed:** step 7 and the checklist: when the module has `precondition`, `postcondition` or `check` blocks, plan each block that calls it with `terraform test`, `mock_provider` and `override_data` |
+| F24 | The first workflow-figure layout forced the "get keys" and "Vault API calls" connectors to cross, and badges 1 and 2 overlapped | **Fixed:** `drawio-patterns.md` orders components from the connector list before placing them, and keeps badges 40 px apart. The checker now warns on closer badges. It caught badges 1 and 2 at 32 px in the skill's own `tfc-vault-aws.drawio`, which is now fixed |
+| F25 | The checker gave 57 warnings on the existing `tfc-vault-config.drawio.svg` (another tool's palette) and 1 on the author's Mermaid label. These were noise for a merge | **Fixed:** step 7 and the checklist |
+| F26 | Workflow facts (the `sub` format, the audience default, who performs the login, renewal) needed the official pages. Memory alone would have overclaimed, for example that Vault "fetches" the keys and that HCP Terraform "always renews" | **Fixed:** step 2 and a checklist item |
+| F27 | The README fix also needed the variable set name corrected in 3 places, which only reading the code against the prose found | No skill change: the merge rule ("change only what the code proves wrong") worked. Keep it |
+
+**For the author (real repo):** `_examples/tfc-vault-config/main.tf` has no `tfc_variable_set_label`, so its plan fails the module's precondition. Its `variables.tf` description still says `vault-na-jwt-tfc`, but the set is actually named `vault-jwt-na-jwt-tfc`.
 

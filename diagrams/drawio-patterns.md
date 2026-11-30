@@ -9,7 +9,9 @@ Write the **inventory** first, with no coordinates:
 | Element | Kind | Label | Column | Parent | Badges |
 |---|---|---|---|---|---|
 
-Then list the connectors as `from -> to : label (solid|dashed) [badges]`. Check both lists against the step list. Only then place coordinates, in this order: column headers, containers and boundaries, components, connectors, badges.
+Then list the connectors as `from -> to : label (solid|dashed) [badges]`. Check both lists against the step list.
+
+Before placing anything, order the components inside each column using the connector list, so that no two connectors cross. For example, if the run connects to both Vault's API and JWT auth, and the API connector would have to pass the JWT auth connector, put the API component on the side nearer its connector's other end. Only then place coordinates, in this order: column headers, containers and boundaries, components, connectors, badges.
 
 ## File skeleton
 
@@ -96,6 +98,7 @@ Badges carry the doc's step numbers, from 1 to N with no gaps and no extras.
 
 - **A step that happens inside one component** (signing a token, running a plan) gets a badge on that component's top-right corner. Make the badge a child of the component, `parent="<component id>"`, with geometry `x = width - 10`, `y = -10`, so it moves with the component.
 - **A step that is a message** gets a top-level badge (`parent="1"`) just above its connector. A request's badge goes near the connector's start. Its response's badge goes near the other end of the same connector. One connector carries at most two badges.
+- Keep badge centres at least 40 px apart, so each badge clearly belongs to one connector or component. A component's own badge and the badge on a connector leaving its top-right corner are the usual clash. `check_diagrams.py` warns on any pair closer than that.
 - Top-level badges don't follow when components move. After moving anything, check the badges.
 
 ## Export for GitHub
