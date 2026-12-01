@@ -6,12 +6,16 @@ Usage:
 
 Each path is a repo or a folder in one. The script finds every Terraform root under each path
 (a folder with a `cloud`/`backend` block or a `provider` block), and prints:
-  - per root: its HCP Terraform workspace (`cloud { workspaces }`), its Vault provider namespaces,
+  - per root: its git remote and path in the repo (and a browse URL for GitHub/GitLab remotes),
+    its HCP Terraform workspace (`cloud { workspaces }`), its Vault provider namespaces,
     its module calls, and the Vault, HCP Terraform and AWS IAM objects it defines, by file:line
   - DUPLICATE: the same object (mount, role, policy, namespace, IAM role/user, variable set)
     defined in more than one place. Each apply would overwrite the other's settings
   - NO DEFINITION: a role whose mount, or a module whose auth mount, isn't defined in any of
     the paths given. It's either in a repo you didn't pass, or missing
+  - ROOT CREDENTIALS set by Terraform: a mount whose resource or module call passes a static credential
+    (access_key, secret_key, password, ...). If anyone also rotates it (`rotate-root`), the next apply
+    writes the old value back. Input names only, never values
   - unresolved values (locals, expressions) to check by hand
   - exposed-secret candidates and state/tfvars files, by file and line, never the value
 
@@ -26,6 +30,7 @@ so the namespace comes from VAULT_NAMESPACE or the login token at run time.
 """
 import argparse
 import re
+import subprocess
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -38,6 +43,36 @@ EXAMPLE_DIRS = {"examples", "_examples", "test", "tests", "fixtures"}
 TOP = re.compile(r'^(resource|data|module|provider|variable|locals|terraform|output|check|removed|import|moved)\b([^{\n]*)\{\s*$', re.M)
 HEREDOC = re.compile(r"<<-?\s*([A-Z_]+)\s*$")
 UNSET = "<unset>"
+CRED_INPUTS = ("access_key", "secret_key", "password", "bindpass", "credentials", "client_secret",
+               "private_key", "secret_id", "token")
+
+
+def git(top, *args):
+    try:
+        return subprocess.run(["git", "-C", str(top), *args], capture_output=True, text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def browse_url(remote, branch, path):
+    """https://host/org/repo/tree/<branch>/<path> for an ssh or https remote, or '' when it can't tell."""
+    m = re.match(r"^(?:git@|ssh://git@)([^:/]+)[:/](.+?)(?:\.git)?/?$", remote) or \
+        re.match(r"^https?://(?:[^@/]+@)?([^/]+)/(.+?)(?:\.git)?/?$", remote)
+    if not m or not branch:
+        return ""
+    return f"https://{m.group(1)}/{m.group(2)}/tree/{branch}" + (f"/{path}" if path and path != "." else "")
+
+
+def repo_info(d):
+    """(remote, branch, path in repo, browse url) for folder d, or None when it's not in a git repo."""
+    top = git(d, "rev-parse", "--show-toplevel")
+    if not top:
+        return None
+    remote = git(top, "remote", "get-url", "origin")
+    head = git(top, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
+    branch = head.split("/", 1)[1] if "/" in head else git(top, "branch", "--show-current")
+    path = Path(d).resolve().relative_to(Path(top).resolve()).as_posix()
+    return remote, branch, path, browse_url(remote, branch, path)
 
 
 def read(p):
@@ -154,7 +189,7 @@ def find_roots(base, include_examples):
 
 
 def inventory(root):
-    """Return (workspace, provider_ns, modules, objects, refs, unresolved). Objects: (kind, key, ns, detail, file, line)."""
+    """Return (workspace, provider_ns, modules, objects, refs, unresolved, creds). Objects: (kind, key, ns, detail, file, line)."""
     provider_ns, ws = {}, None
     for kind, labels, body, f, line in root.blocks:
         if kind == "provider" and labels and labels[0] == "vault":
@@ -168,7 +203,7 @@ def inventory(root):
                 ws = " / ".join(x for x in (root.value(a.get("organization"))[0], root.value(w.get("project"))[0],
                                             root.value(w.get("name"))[0] or root.value(w.get("tags"))[0]) if x)
 
-    objects, refs, modules, unresolved = [], [], [], []
+    objects, refs, modules, unresolved, creds = [], [], [], [], []
 
     def ns_of(a, body):
         alias = ""
@@ -195,6 +230,9 @@ def inventory(root):
             mount = ids.get("jwt_auth_path") or ids.get("path")
             if mount:
                 objects.append(("mount", mount, ns, f"via module {labels[0]}", *where))
+            set_creds = [k for k in CRED_INPUTS if k in a]
+            if set_creds:
+                creds.append((mount or "?", ns, f"module {labels[0]}", set_creds, *where))
             if ids.get("role_name"):
                 objects.append(("role", f"{mount or '?'}/{ids['role_name']}", ns, f"via module {labels[0]}", *where))
             continue
@@ -209,6 +247,9 @@ def inventory(root):
                     rtype[len("vault_"):-len("_secret_backend")] if rtype.endswith("_secret_backend") else None
                 path, note = val(a, "path", default)
                 objects.append(("mount", path, ns, f"{rtype}.{rname}{note}", *where))
+                set_creds = [k for k in CRED_INPUTS if k in a]
+                if set_creds:
+                    creds.append((path, ns, f"{rtype}.{rname}", set_creds, *where))
             elif rtype.endswith("_role") and "backend" in a:
                 backend, n1 = root.value(a["backend"])
                 name, n2 = root.value(a.get("name") or a.get("role_name"))
@@ -238,7 +279,7 @@ def inventory(root):
             if isinstance(part, str) and part.startswith("?"):
                 unresolved.append(o)
                 break
-    return ws, provider_ns, modules, objects, refs, unresolved
+    return ws, provider_ns, modules, objects, refs, unresolved, creds
 
 
 def same_ns(a, b):
@@ -274,11 +315,19 @@ def main():
                     for m in rx.finditer(text):
                         secrets.append((f, text.count("\n", 0, m.start()) + 1, kind))
 
-    all_objects, all_refs, all_unresolved = [], [], []
+    all_objects, all_refs, all_unresolved, all_creds = [], [], [], []
     print(f"== Roots ({len(roots)})")
     for r in roots:
-        ws, pns, mods, objs, refs, unres = inventory(r)
+        ws, pns, mods, objs, refs, unres, creds = inventory(r)
         print(f"\n-- {r.label}")
+        info = repo_info(r.path)
+        if info:
+            remote, branch, path, url = info
+            print(f"   repo: {remote or 'no origin remote'}  branch: {branch or '?'}  path: {path}")
+            if url:
+                print(f"   url: {url}")
+        else:
+            print("   repo: not in a git repo")
         print(f"   workspace: {ws or 'none (no cloud block)'}")
         if pns:
             print("   vault provider namespace: " + ", ".join(f"{k or 'default'}={v if v is not None else UNSET}" for k, v in pns.items()))
@@ -289,6 +338,7 @@ def main():
         all_objects += [(r, o) for o in objs]
         all_refs += [(r, x) for x in refs]
         all_unresolved += [(r, u) for u in unres]
+        all_creds += [(r, c) for c in creds]
 
     if modules_only:
         print(f"\n== Module folders, not inventoried ({len(modules_only)}): " + ", ".join(m.label for m in modules_only))
@@ -318,6 +368,12 @@ def main():
             missing += 1
             print(f"{kind} {key} (ns={ns}) used by {detail} in {r.label} [{f.name}:{line}]")
     if not missing:
+        print("none found")
+
+    print("\n== ROOT CREDENTIALS set by Terraform (rotating them outside Terraform breaks the next apply)")
+    for r, (mount, ns, by, keys, f, line) in all_creds:
+        print(f"mount {mount} (ns={ns}) by {by} in {r.label}: sets {', '.join(keys)}  [{f.name}:{line}]")
+    if not all_creds:
         print("none found")
 
     print("\n== Unresolved values (check by hand)")

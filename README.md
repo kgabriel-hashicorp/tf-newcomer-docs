@@ -46,7 +46,7 @@ If you edit a figure by hand, that file becomes the source of truth. The skill a
 | `interview-questions.md` | What to ask the author, with defaults |
 | `checklist.md` | Pre-delivery checks |
 | `scripts/module_inventory.py` | Module inventory: reads the module with `terraform-docs`, then adds unused inputs, example callers, secret candidates, short-type reference tables and figure group counts |
-| `scripts/workflow_inventory.py` | Workflow inventory across roots and repos: what each root creates, plus duplicates and names nothing defines |
+| `scripts/workflow_inventory.py` | Workflow inventory across roots and repos: what each root creates and its repo URL, plus duplicates, names nothing defines, and root credentials Terraform sets |
 | `scripts/check_diagrams.py` | Validator for `.drawio` and `.drawio.svg` files and Mermaid blocks (Python 3, stdlib only) |
 | `examples/` | Two worked module figures (small and large), a TFC → Vault → AWS figure with its matching step list, and an overview figure that adds who sets each piece up |
 | `tests/` | Regression tests for both inventory scripts (`python3 tests/test_module_inventory.py`, `python3 tests/test_workflow_inventory.py`) |

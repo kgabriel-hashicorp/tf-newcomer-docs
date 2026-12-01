@@ -65,10 +65,11 @@ For a workflow, run the workflow inventory over every location:
 python3 <skill-dir>/scripts/workflow_inventory.py <location> [<location> ...]
 ```
 
-For each root it lists the HCP Terraform workspace, the Vault provider namespaces, the module calls, and every mount, role, policy, namespace, IAM role and user, variable set and `TFC_*` variable, by `file:line`. From that, build the **source map**: one row per piece of the workflow, giving the repo and root that creates it, its workspace, and who applies it. Then check the **joins**. The roots connect only through names (namespace, mount path, role name, role ARN, auth mount, HCP Terraform project), so each name must mean the same thing on both sides. Report to the author in step 3:
+For each root it lists its git remote, branch and path in the repo (with a browse URL for GitHub and GitLab remotes), the HCP Terraform workspace, the Vault provider namespaces, the module calls, and every mount, role, policy, namespace, IAM role and user, variable set and `TFC_*` variable, by `file:line`. From that, build the **source map**: one row per piece of the workflow, giving the repo and root that creates it, its URL from the script's `url:` line, its workspace, and who applies it when the author names owners. Then check the **joins**. The roots connect only through names (namespace, mount path, role name, role ARN, auth mount, HCP Terraform project), so each name must mean the same thing on both sides. Report to the author in step 3:
 
 - `DUPLICATE` and `POSSIBLE DUPLICATE`: the same object defined in two places. Each apply overwrites the other's settings.
 - `NO DEFINITION`: a name used but defined in none of the locations. Before calling it missing, search the whole of every repo for it (`grep -rn '<name>' <repo> --include='*.tf' | grep -v /.terraform/`), not just the folders you've read, and quote the command.
+- `ROOT CREDENTIALS set by Terraform`: a mount whose resource or module call passes a static credential. If anyone also rotates that credential (`rotate-root`, or a manual key change), the next apply writes the old value back. Ask the credential-lifetime question about it.
 
 Also list every auth method, role, policy, secrets engine, mount path, workspace, variable set and environment variable the workflow depends on, along with the file that defines each one. Then, before writing, read the developer.hashicorp.com page for each system's part (for example HCP Terraform dynamic credentials, the Vault auth method and the secrets engine). Take from them who performs each step, the defaults, and what renews or expires, and use their wording where it's precise. Workflow details from memory tend to overclaim.
 
@@ -102,7 +103,7 @@ Module outputs reach callers as `module.<name>.<output>`. `terraform output` sho
 
 When existing docs are being merged, keep their structure and the wording the author chose, and change only what the inventory proves wrong or missing.
 
-When the workflow spans several repos, the doc lives in one place (the author's choice from step 3), and it carries the source map as its "Where each piece lives" section, with the setup order across repos. Link to other repos with full GitHub URLs, because relative paths break across repos. Offer the author a one-line "Part of: [workflow]" link for each other repo's README, rather than copying the workflow into it.
+When the workflow spans several repos, the doc lives in one place (the author's choice from step 3), and it carries the source map as its "Where each piece lives" section, with the setup order across repos. Link to other repos with full URLs, built from the inventory's `url:` lines (a root may be a folder inside a monorepo, so never guess the repo from the folder name). Relative paths break across repos. Offer the author a one-line "Part of: [workflow]" link for each other repo's README, rather than copying the workflow into it.
 
 ### 6. Draw the diagrams
 

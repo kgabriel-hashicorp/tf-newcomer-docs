@@ -41,7 +41,7 @@ and the draw.io badges must match it number for number.
 | {{JWT auth method}} | {{The part of Vault that checks the token and maps it to a role.}} |
 | {{Secrets engine}} | {{The part of Vault that creates credentials for another system, here AWS.}} |
 
-<!-- Only when the pieces are created by more than one repo or root. This is the source map from SKILL.md step 2. Link other repos with full URLs. -->
+<!-- Only when the pieces are created by more than one repo or root. This is the source map from SKILL.md step 2. Link other repos with the full URLs from the inventory's `url:` lines. Keep the "Applied by" column only when the author named the owners; otherwise drop it rather than guess. -->
 ## Where each piece lives
 
 | Piece | Repo and folder | HCP Terraform workspace | Applied by |

@@ -41,6 +41,7 @@ How we test the skill and what each run found. Name test subjects generically (e
 | R3 | 2026-11-30 | S2 | `0ec0773` | Pass after rework. One figure redo, one factual error caught by the checklist | F14 to F21 below | All in `9f85e3d` |
 | R4 | 2026-11-30 | S3 | `9f85e3d` | Pass. Found real bugs in the existing README's examples. One figure redo | F22 to F27 below | F22–F26 on `fix/r4-findings` (F27 needs no change) |
 | R5 | 2026-11-30 | S5 | `df0a080` | Pass. The figure was clean at the first render. One wrong claim in the interview, caught on rereading the code | F28 to F33 below | F28–F33 on `fix/r5-findings` |
+| R6 | 2026-11-30 | S5 (3 locations, 2 repos) | `583fc9a` | Pass. The figure needed one relabel. The inventory found the duplicate role on its own | F34 to F37 below | Fixed in PR #6 |
 
 ### R1 findings (S1, KV v2 module)
 
@@ -142,3 +143,32 @@ Checks:
 - Nothing sets the `TFC_VAULT_BACKED_AWS_*` variables, and no policy grants `aws/creds/s3-reader` or `aws/sts/s3-reader`. App workspaces can't get AWS credentials yet. The doc's one-time setup gives the three missing pieces.
 - `admin/namespaces/na.tf` pins `tfc-vault-config` `0.0.10` and sets neither `token_policies` nor `tfc_variable_set_label`. The current module requires both, so upgrading needs both added.
 - `na/secrets-engines/aws/roles/main.tf` hardcodes an AWS account ID in the role ARN. It isn't a secret, but it's left out of the doc.
+
+### R6 findings (S5 rerun across 3 locations in 2 repos)
+
+The run covered the locations `admin/` and `na/secrets-engines/` in the Vault config repo, plus `aws-dynamic-creds/` in a modules monorepo.
+- `workflow_inventory.py` found the role defined in both repos without being told to look.
+- Reading the code found a second conflict: one repo sets the engine's root key with Terraform variables, while the other sets it by hand and rotates it.
+- The author asked to leave code conflicts aside and get the flow, doc and figure right, so they're in the delivery note, not the doc.
+- The interview took one round, and the author accepted all defaults.
+
+Output: `_docs/tfc-vault-aws-credentials.md`, which replaces R5's version. It has a "Where each piece lives" section with the setup order across both repos, and an overview figure: a setup row with "Vault config" and "AWS config", above the 8-badge run row. R5's two errors are fixed:
+- the credentials last 900 seconds (from the AWS repo's role), not 3600
+- the IAM pieces are named with their repo and folder, instead of "outside this repo"
+
+Checks:
+- The checker reports 0 errors and 0 warnings, with Mermaid checked by `mmdc`.
+- All 4 HCL blocks pass `init`, `validate` and `fmt`.
+- The mocked plan of the module block passes.
+
+| # | Finding | Proposed fix |
+|---|---|---|
+| F34 | The inventory compares mounts, roles and policies, but not who sets a mount's root credentials. One repo passes `access_key`/`secret_key` on every apply. The other writes the key by hand and runs `rotate-root`, which deletes the old key, so the next Terraform apply would write a dead key back. Only reading the code found it | `workflow_inventory.py`: report each mount whose resource or module call sets a static credential input (`access_key`, `secret_key`, `password`, `bindpass`, `credentials`) as "root credentials set by Terraform". The interview's credential-lifetime question asks whether anyone rotates them |
+| F35 | The overview pattern gives each setup box one connector, but "AWS config" creates pieces in two systems: Vault roles and AWS IAM. Two plain `creates` connectors into the same namespace were ambiguous until each label said what it creates | `drawio-patterns.md`: one connector per target container, labelled with what it creates in up to 3 words ("creates Vault roles", "creates IAM") |
+| F36 | The template's "Where each piece lives" table has an "Applied by" column, but nothing in the code names the teams. The column was dropped rather than guessed | Template: make the column conditional on the author naming owners (the "Systems in play" interview question) |
+| F37 | The AWS repo is a folder inside a monorepo, so the first cross-repo links pointed at a repo that doesn't exist. They had to be rebuilt by hand as `<modules-repo>/tree/main/aws-dynamic-creds/...` | `workflow_inventory.py`: print each root's `git remote get-url origin` and its path in the repo, so the doc builds correct full URLs. Step 5 builds links from that output |
+
+**For the author (real repos, left out of the doc at their request):**
+- `s3-reader` is defined in both repos.
+- The engine's root key is set by Terraform variables in `na/secrets-engines/aws`, but by hand and then rotated per `vanilla_iam_user/iam.tf`.
+- The `vanilla_iam_user` workspace's Vault namespace and JWT role aren't in any of the three locations. The doc assumes `admin/na`.

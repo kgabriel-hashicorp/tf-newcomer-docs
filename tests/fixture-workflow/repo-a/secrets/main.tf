@@ -2,8 +2,20 @@ provider "vault" {
   namespace = "admin"
 }
 
+variable "access_key" {
+  type      = string
+  sensitive = true
+}
+
+variable "secret_key" {
+  type      = string
+  sensitive = true
+}
+
 resource "vault_aws_secret_backend" "aws" {
-  namespace = "team"
+  namespace  = "team"
+  access_key = var.access_key
+  secret_key = var.secret_key
 }
 
 resource "vault_aws_secret_backend_role" "reader" {
