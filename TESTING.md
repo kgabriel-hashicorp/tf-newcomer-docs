@@ -262,3 +262,16 @@ Still open, by design or out of reach:
 - The redactor knows token formats, not every secret. A secret with no recognisable shape in a non-sensitive, innocently named variable is still printed.
 - The Safety rules are instructions to the agent, so they reduce prompt-injection risk but don't enforce anything. No injection test has been run against a fresh agent yet.
 
+### Evals (added after PR #9)
+
+`evals/` holds trigger and task evals and a GEPA runner; see `evals/README.md`. Baseline on SKILL.md at `28dab11`: triggers 35 of 36, task mean 0.91 over 6 tasks. The task evals found one real fault the test runs hadn't: in a merge, the skill reworded a label in the author's own Mermaid diagram. That is the first candidate for a fix or for body optimisation.
+
+Building the evals also found a workflow-inventory gap, now fixed: a role whose `backend` named the mount by reference (`vault_aws_secret_backend.aws.path`) wasn't resolved, so a duplicate of it in another root went unreported.
+
+### Merge rule fix and packaging (1.0.0)
+
+- **Merge rule:** step 5 now says to copy the author's diagrams character for character, labels included. A label the code proves wrong goes in the delivery note, not into the block. The rerun of `merge-existing-docs` scored 0.94 (checks 1.00, judge 0.85), up from 0.77, and left the author's Mermaid block unchanged.
+- **Packaging:** the repo is now a one-skill plugin with its own marketplace (`.claude-plugin/`), under MPL-2.0. Scripts are called through `"${CLAUDE_SKILL_DIR}"`. A smoke test with `claude -p --plugin-dir .` loaded `tf-newcomer-docs:tf-newcomer-docs`, ran `module_inventory.py` from the plugin's own folder and found the planted unused input. `run_evals.py lint` now also fails on frontmatter keys claude.ai rejects, a script path outside `${CLAUDE_SKILL_DIR}`, or a plugin.json without a version. The claude.ai zip route (`git archive`) is untested.
+- **Description:** added "or to bring a stale README back in line with the code". Triggers went from 35 of 36 to 36 of 36 (3 runs each), and none of the 19 should-not prompts fired.
+- **Harness fix:** `task --keep` crashed when an earlier kept run existed, because git's object files are read-only. It now replaces the old copy.
+

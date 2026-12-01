@@ -1,0 +1,9 @@
+# Left out of `git archive`, which builds the skill zip for claude.ai (see README "Install").
+# They are for developing the skill, not running it.
+evals/          export-ignore
+tests/          export-ignore
+TESTING.md      export-ignore
+CLAUDE.md       export-ignore
+.claude-plugin/ export-ignore
+.gitignore      export-ignore
+.gitattributes  export-ignore

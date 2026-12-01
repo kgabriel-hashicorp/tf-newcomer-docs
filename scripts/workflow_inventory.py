@@ -167,16 +167,19 @@ class Root:
             for kind, labels, body, line in blocks(read(f)):
                 self.blocks.append((kind, labels, body, f, line))
         self.defaults = {}  # variable -> its default expression; variables with no default are left out
+        self.resources = {}  # (type, name) -> attributes, for references to a resource in this root
         for kind, labels, body, _, _ in self.blocks:
             if kind == "variable" and labels and "default" in attrs(body):
                 self.defaults[labels[0]] = attrs(body)["default"]
+            elif kind == "resource" and len(labels) == 2:
+                self.resources[tuple(labels)] = attrs(body)
 
     def is_root(self):
         if any(k == "provider" for k, *_ in self.blocks):
             return True
         return any(k == "terraform" and re.search(r"^\s*(cloud|backend)\b", b, re.M) for k, _, b, _, _ in self.blocks)
 
-    def value(self, expr):
+    def value(self, expr, depth=0):
         """(value, note). value is a string, None for null/unset, or '?<expr>' when unresolved."""
         if expr is None:
             return None, ""
@@ -191,6 +194,19 @@ class Root:
             v, _ = self.value(self.defaults[m.group(1)])
             if v is None or not v.startswith("?"):
                 return v, " (default)"
+        # A reference to a name-like attribute of a resource in this root: vault_mount.kv.path.
+        m = re.fullmatch(r"(\w+)\.(\w+)\.(path|name|backend|role_name)", e)
+        if m and (m.group(1), m.group(2)) in self.resources and depth < 5:
+            rtype, a = m.group(1), self.resources[(m.group(1), m.group(2))]
+            key = m.group(3) if m.group(3) in a else "backend" if m.group(3) == "path" and "backend" in a else None
+            if key:
+                v, _ = self.value(a[key], depth + 1)
+            elif m.group(3) == "path" and re.fullmatch(r"vault_\w+_(auth|secret)_backend", rtype):
+                v = re.sub(r"^vault_|_(auth|secret)_backend$", "", rtype)  # unset: the provider's default mount
+            else:
+                v = "?"
+            if v is None or not v.startswith("?"):
+                return v, f" (from {m.group(1)}.{m.group(2)})"
         lits = set(re.findall(r'"([^"$]*)"', e))
         short = e if len(e) <= 40 else e[:37] + "..."
         if len(lits) == 1:
