@@ -2,7 +2,7 @@
 name: tf-newcomer-docs
 description: Generates first-time-user documentation and diagrams for Terraform modules and cross-system Terraform workflows (e.g. TFC + Vault + AWS). Use when asked to write onboarding docs, a README, a quickstart, or architecture/sequence diagrams for someone new to a module or workflow, or to bring a stale README back in line with the code. Reads the repo, interviews the author, and produces markdown with Mermaid and draw.io diagrams.
 license: MPL-2.0
-compatibility: Needs python3 (3.9+, standard library only) and terraform-docs. Terraform, the draw.io desktop app and mermaid-cli (mmdc) are optional and enable HCL validation, .drawio.svg export and Mermaid syntax checks.
+compatibility: Needs Python 3.9+ (standard library only; python3, or python or py on Windows) and terraform-docs. Written for Claude Code; the README covers GitHub Copilot and Windows. Terraform, the draw.io desktop app and mermaid-cli (mmdc) are optional and enable HCL validation, .drawio.svg export and Mermaid syntax checks.
 ---
 
 # tf-newcomer-docs
@@ -32,6 +32,13 @@ The reader is a **newcomer**. By default that means someone who knows Terraform 
 | `examples/overview-setup-run.drawio` | Before laying out an overview figure: who sets each piece up, above what happens on every run |
 
 Optional client context: if the target repo or the working directory has a `CONTEXT.md` (same shape as `CONTEXT.example.md`) or its own `STYLE_PREFERENCES.md`, read it and let it override names, audience, links and style. If there is none, carry on without one.
+
+**Commands on Windows or in another agent.** The commands below are written for Claude Code in a POSIX shell. Adapt them, keeping what they do:
+
+- **Skill folder.** Scripts are called as `"${CLAUDE_SKILL_DIR}"/scripts/<script>.py`. If that path reaches you with the variable unexpanded, as in GitHub Copilot, use the folder holding this SKILL.md instead.
+- **Python.** On Windows, use `python`, or `py -3` if `python` isn't found, in place of `python3`. Run `--version` first: if it opens the Microsoft Store, the real Python isn't on `PATH`; tell the author.
+- **PowerShell.** Quote every path, since Windows paths often contain spaces, and use `\` or `/` separators: `python "C:\Users\me\.copilot\skills\tf-newcomer-docs\scripts\module_inventory.py" "<module-dir>"`. For the `grep` and `find` searches, use `git grep` inside a git repo, or `Select-String` and `Get-ChildItem -Recurse`. Make temporary folders under `$env:TEMP`.
+- **draw.io.** On Windows the CLI is `"C:\Program Files\draw.io\draw.io.exe"` unless `drawio` is on `PATH`.
 
 ## Safety
 
@@ -155,7 +162,7 @@ Draw each component inside the container of the system that really runs it, and 
 
 Then **look at each figure**, before exporting it. Export a PNG preview to a temporary folder (`drawio --export --format png --border 10 --output <tmp>/<stem>.png <stem>.drawio`) and view it. Fix any connector that crosses another or runs through a box or label, any badge that sits on a label or between two lines, and any label that overflows its box. The checker can't see these.
 
-Last, when the `drawio` CLI is available (`drawio`, or `/Applications/draw.io.app/Contents/MacOS/draw.io`), export each figure to `<stem>.drawio.svg` with `--embed-diagram --embed-svg-fonts false --theme light`, embed the SVG in the doc and delete the `.drawio`. The SVG carries the full diagram, so it is both the image GitHub shows and the file people edit in draw.io, and keeping one file means the two can't drift apart. `--theme light` keeps the palette fixed: without it the SVG switches to draw.io's own dark colours for viewers in dark mode. If the CLI isn't available, keep the `.drawio`, link to it, and say in the delivery note that neither the preview nor the export was done.
+Last, when the `drawio` CLI is available (`drawio`, `/Applications/draw.io.app/Contents/MacOS/draw.io` on macOS, or `C:\Program Files\draw.io\draw.io.exe` on Windows), export each figure to `<stem>.drawio.svg` with `--embed-diagram --embed-svg-fonts false --theme light`, embed the SVG in the doc and delete the `.drawio`. The SVG carries the full diagram, so it is both the image GitHub shows and the file people edit in draw.io, and keeping one file means the two can't drift apart. `--theme light` keeps the palette fixed: without it the SVG switches to draw.io's own dark colours for viewers in dark mode. If the CLI isn't available, keep the `.drawio`, link to it, and say in the delivery note that neither the preview nor the export was done.
 
 ### 7. Check
 

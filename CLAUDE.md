@@ -55,6 +55,7 @@ tf-newcomer-docs/
     fixture-workflow/    (two small repos the test reads)
     test_check_diagrams.py (label rules the examples don't exercise)
     test_evals.py        (the eval harness, with fake runs and no model calls)
+    test_windows_output.py (each script survives a non-UTF-8 stdout, as on Windows)
   evals/                 (not installed with the skill; see evals/README.md)
     trigger-evals.json   (prompts that should and shouldn't invoke the skill)
     competitors.json     (rival skills shown beside it in trigger evals)

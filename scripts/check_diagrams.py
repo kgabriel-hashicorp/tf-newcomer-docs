@@ -393,7 +393,7 @@ def render_with_mmdc(r, where, src, mmdc):
         inp, out = Path(tmp) / "d.mmd", Path(tmp) / "d.svg"
         inp.write_text(src, encoding="utf-8")
         try:
-            p = subprocess.run([mmdc, "-q", "-i", str(inp), "-o", str(out)], capture_output=True, text=True, timeout=120)
+            p = subprocess.run([mmdc, "-q", "-i", str(inp), "-o", str(out)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
         except subprocess.TimeoutExpired:
             r.error(where, "mmdc timed out after 120 seconds")
             return
@@ -431,12 +431,21 @@ def check_markdown(r, path, mmdc, drawio_badges):
                 r.warn(where, f"sequence has {n} numbered messages but {ref} has {badges} badges")
 
 
+def utf8_output():
+    """Windows pipes default to the ANSI code page, which can't print every character a repo
+    holds. Write UTF-8 and replace what still can't be encoded, rather than crash."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("paths", nargs="*")
     ap.add_argument("--tokens", nargs="*", default=[], help="extra files whose hex colours are allowed")
     ap.add_argument("--decompress", metavar="FILE", help="print a compressed .drawio as plain XML and exit")
     a = ap.parse_args()
+    utf8_output()
 
     if a.decompress:
         root = parse_xml(read_text(Path(a.decompress)))

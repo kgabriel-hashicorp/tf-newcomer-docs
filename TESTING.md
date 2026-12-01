@@ -275,3 +275,10 @@ Building the evals also found a workflow-inventory gap, now fixed: a role whose 
 - **Description:** added "or to bring a stale README back in line with the code". Triggers went from 35 of 36 to 36 of 36 (3 runs each), and none of the 19 should-not prompts fired.
 - **Harness fix:** `task --keep` crashed when an earlier kept run existed, because git's object files are read-only. It now replaces the old copy.
 
+### Windows and GitHub Copilot (1.1.0)
+
+- **Scripts:** run with a cp1252 stdout, as on Windows when an agent reads a pipe, `module_inventory.py --tables` and `check_diagrams.py` crashed with `UnicodeEncodeError` on a non-ASCII description or label. All three scripts now write UTF-8, replacing what can't be encoded, and decode `terraform-docs` and `git` output as UTF-8. `tests/test_windows_output.py` covers it, and fails without the fix.
+- **SKILL.md:** a "Commands on Windows or in another agent" note. It says what to do when `${CLAUDE_SKILL_DIR}` arrives unexpanded (Copilot doesn't expand it), to use `python` or `py -3` on Windows, how to quote paths and search in PowerShell, and where draw.io lives on Windows.
+- **README:** winget setup for Windows, and a Copilot install by cloning into `~/.copilot/skills/` or a repo's `.github/skills/`.
+- **Not tested:** the skill hasn't run in Copilot or on a Windows machine yet.
+

@@ -115,7 +115,7 @@ def terraform_docs(mod):
         cfg.write_text('formatter: "json"\n')
         try:
             p = subprocess.run([exe, "json", "--sort=false", "--show", "all", "--config", str(cfg), str(mod)],
-                               capture_output=True, text=True, timeout=120)
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
         except subprocess.TimeoutExpired:
             sys.exit("terraform-docs timed out after 120 seconds")
     if p.returncode != 0:
@@ -242,6 +242,14 @@ def callers(mod, repo_root):
     return out
 
 
+def utf8_output():
+    """Windows pipes default to the ANSI code page, which can't print every character a repo
+    holds. Write UTF-8 and replace what still can't be encoded, rather than crash."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("module")
@@ -250,6 +258,7 @@ def main():
     ap.add_argument("--shown", type=int, default=6)
     ap.add_argument("--tables", action="store_true")
     a = ap.parse_args()
+    utf8_output()
     if a.tables and a.groups:
         ap.error("use --tables or --groups, not both")
     if a.groups and not Path(a.groups).is_file():
@@ -376,7 +385,7 @@ def main():
         print("none found")
 
     if a.groups:
-        raw = json.loads(Path(a.groups).read_text())
+        raw = json.loads(Path(a.groups).read_text(encoding="utf-8"))
         g = {k: (v["vars"] if isinstance(v, dict) else v) for k, v in raw.items()}
         shown = {k: (v.get("shown", a.shown) if isinstance(v, dict) else a.shown) for k, v in raw.items()}
         names = [i["name"] for i in inputs]
