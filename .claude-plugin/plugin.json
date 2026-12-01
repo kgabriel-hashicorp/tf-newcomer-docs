@@ -1,6 +1,6 @@
 {
   "name": "tf-newcomer-docs",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Writes newcomer READMEs and docs for Terraform modules and cross-system Terraform workflows (HCP Terraform, Vault, a cloud), with draw.io figures and Mermaid sequence diagrams that use the same names and step numbers as the prose.",
   "author": {
     "name": "kgabriel-hashicorp"

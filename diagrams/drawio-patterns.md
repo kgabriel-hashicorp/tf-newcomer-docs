@@ -130,7 +130,7 @@ Badges carry the doc's step numbers, from 1 to N with no gaps and no extras.
 
 ## Export for GitHub
 
-GitHub doesn't render `.drawio` files. When the draw.io desktop CLI is installed (`drawio`, or `/Applications/draw.io.app/Contents/MacOS/draw.io` on macOS), export an editable SVG next to the source:
+GitHub doesn't render `.drawio` files. When the draw.io desktop CLI is installed (`drawio`, `/Applications/draw.io.app/Contents/MacOS/draw.io` on macOS, or `C:\Program Files\draw.io\draw.io.exe` on Windows), export an editable SVG next to the source:
 
 ```shell
 drawio --export --format svg --embed-diagram --embed-svg-fonts false --theme light --border 10 --output docs/diagrams/<stem>.drawio.svg docs/diagrams/<stem>.drawio

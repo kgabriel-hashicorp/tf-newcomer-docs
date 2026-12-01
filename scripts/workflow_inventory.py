@@ -54,7 +54,7 @@ def git(top, *args):
         # The repo is someone else's: don't let its config start programs (fsmonitor), prompt, or take locks.
         env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0", "GIT_PAGER": "cat"}
         return subprocess.run(["git", "-c", "core.fsmonitor=false", "-C", str(top), *args],
-                              capture_output=True, text=True, timeout=10, env=env).stdout.strip()
+                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10, env=env).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return ""
 
@@ -356,11 +356,20 @@ def same_ns(a, b):
     return a == b or UNSET in (a, b) or a.startswith("?") or b.startswith("?")
 
 
+def utf8_output():
+    """Windows pipes default to the ANSI code page, which can't print every character a repo
+    holds. Write UTF-8 and replace what still can't be encoded, rather than crash."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("paths", nargs="+")
     ap.add_argument("--include-examples", action="store_true")
     a = ap.parse_args()
+    utf8_output()
 
     roots, modules_only, secrets, seen_dirs, seen_files = [], [], [], set(), set()
     for p in map(Path, a.paths):
@@ -372,7 +381,7 @@ def main():
                 continue
             seen_dirs.add(d)
             top = next((q for q in [d, *d.parents] if (q / ".git").exists()), base.parent)
-            label = str(d.relative_to(top.parent))
+            label = d.relative_to(top.parent).as_posix()
             r = Root(d, label, files)
             (roots if r.is_root() else modules_only).append(r)
         for f in sorted(base.rglob("*")):

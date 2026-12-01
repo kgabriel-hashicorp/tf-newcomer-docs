@@ -20,6 +20,8 @@ Both figures come from [`examples/`](examples/), the worked examples the skill f
 3. Open Claude Code in a Terraform repo and ask: "Write a newcomer README for the module in modules/vpc."
 4. Answer the questions it sends, or reply "defaults are fine".
 
+On Windows, or with GitHub Copilot, see [Windows setup](#windows-setup) and [GitHub Copilot](#github-copilot-vs-code-visual-studio-copilot-cli).
+
 ## Requirements
 
 | Tool | Needed for | Install | Check |
@@ -30,6 +32,35 @@ Both figures come from [`examples/`](examples/), the worked examples the skill f
 | [Terraform](https://developer.hashicorp.com/terraform/install) | Validating every HCL block in the doc. Without it the doc is written, and the delivery note says the blocks weren't validated | `brew install hashicorp/tap/terraform` | `terraform version` |
 | [draw.io desktop](https://www.drawio.com) | Exporting figures to `.drawio.svg`, which GitHub displays and draw.io reopens. Without it you get a `.drawio` file and a link instead of an embedded image | `brew install --cask drawio` | `drawio --version` |
 | [mermaid-cli](https://github.com/mermaid-js/mermaid-cli) (`mmdc`) | Optional. Lets the diagram checker validate Mermaid syntax | `npm install -g @mermaid-js/mermaid-cli` | `mmdc --version` |
+
+### Windows setup
+
+Install the tools with winget in PowerShell, then open a new terminal so `PATH` picks them up:
+
+```powershell
+winget install Python.Python.3.13
+winget install Terraform-docs.Terraform-docs
+winget install Hashicorp.Terraform
+winget install JGraph.Draw
+winget install Git.Git
+# Optional, for Mermaid syntax checks:
+winget install OpenJS.NodeJS.LTS
+npm install -g @mermaid-js/mermaid-cli
+```
+
+Check them:
+
+```powershell
+python --version
+terraform-docs --version
+terraform version
+git --version
+Test-Path "C:\Program Files\draw.io\draw.io.exe"
+```
+
+- If `python` opens the Microsoft Store instead of printing a version, turn off the `python.exe` and `python3.exe` entries in **Settings → Apps → Advanced app settings → App execution aliases**, then open a new terminal.
+- The draw.io installer doesn't add `drawio` to `PATH`. The skill looks for `C:\Program Files\draw.io\draw.io.exe` on its own.
+- On Windows the skill runs its scripts with `python`, or `py -3`, rather than `python3`, and uses PowerShell equivalents for its file searches.
 
 ## Install
 
@@ -54,6 +85,34 @@ The same commands work from a shell as `claude plugin marketplace add …` and `
 | Turn it off for a while | `claude plugin disable tf-newcomer-docs@tf-newcomer-docs` |
 | Remove it | `claude plugin uninstall tf-newcomer-docs@tf-newcomer-docs` |
 
+### GitHub Copilot (VS Code, Visual Studio, Copilot CLI)
+
+Copilot reads Agent Skills from a `skills` folder. Clone the repo into your personal skills folder, keeping the folder name `tf-newcomer-docs`.
+
+Windows (PowerShell):
+
+```powershell
+git clone https://github.com/kgabriel-hashicorp/tf-newcomer-docs.git "$env:USERPROFILE\.copilot\skills\tf-newcomer-docs"
+```
+
+macOS or Linux:
+
+```shell
+git clone https://github.com/kgabriel-hashicorp/tf-newcomer-docs.git ~/.copilot/skills/tf-newcomer-docs
+```
+
+To share it with everyone working in one repo, clone it into that repo's `.github/skills/tf-newcomer-docs` folder instead, and commit it.
+
+| To | Run |
+|---|---|
+| Update | `git -C "$env:USERPROFILE\.copilot\skills\tf-newcomer-docs" pull` |
+| Remove | `Remove-Item -Recurse -Force "$env:USERPROFILE\.copilot\skills\tf-newcomer-docs"` |
+
+- **Versions:** you need VS Code 1.108 or later, Visual Studio 2026 18.6 or later, or the Copilot CLI. JetBrains support is in preview. Use Copilot Chat in **Agent** mode, which can run the skill's scripts in a terminal.
+- **Copilot CLI plugin, untested:** the Copilot CLI reads Claude-format plugins, so `copilot plugin install kgabriel-hashicorp/tf-newcomer-docs` may also work.
+- **Not tested yet:** Copilot itself, and Windows. The scripts are tested against a non-UTF-8 console, as on Windows. Copilot doesn't expand Claude Code's `${CLAUDE_SKILL_DIR}`, so SKILL.md tells the agent to use the skill's own folder instead. Please open an issue if a step fails.
+- **One copy only:** some Copilot surfaces also read `~/.claude/skills` and a repo's `.claude/skills`. If you already linked the skill there for Claude Code, Copilot may find it without a second copy.
+
 ### Claude.ai and Claude desktop
 
 Build the skill zip from a clone. It leaves out the evals, tests and plugin files:
@@ -77,7 +136,9 @@ Changes to the clone take effect in the next session. Use one install method at 
 
 ## Usage
 
-Open Claude Code in the repo you want documented and ask in plain words. Claude picks the skill up on its own. To call it by name, type `/tf-newcomer-docs:tf-newcomer-docs` (or `/tf-newcomer-docs` from a clone).
+Open Claude Code, or Copilot Chat in Agent mode, in the repo you want documented and ask in plain words. The agent picks the skill up on its own. To call it by name, type `/tf-newcomer-docs:tf-newcomer-docs` in Claude Code with the plugin, or `/tf-newcomer-docs` from a clone or in Copilot.
+
+The skill runs scripts, Terraform and draw.io in a terminal, so expect to approve those commands the first time. Copilot asks before each terminal command unless you allow it.
 
 | You want | Ask, for example |
 |---|---|
@@ -129,6 +190,9 @@ For details that stay the same across runs (audience, product and team names, su
 | The doc links a `.drawio` file instead of showing the figure | draw.io desktop isn't installed, or `drawio` isn't on your `PATH`. Install it and ask the skill to export the figures |
 | The delivery note says the HCL wasn't validated | Terraform isn't installed or isn't on your `PATH` |
 | The skill loads twice, or Claude lists two copies | It's installed both as a plugin and through a link in `~/.claude/skills`. Remove one |
+| `python` opens the Microsoft Store (Windows) | Turn off the Python entries under **App execution aliases**, as in [Windows setup](#windows-setup) |
+| Copilot doesn't use the skill | Use Agent mode. Check that the folder is named exactly `tf-newcomer-docs` and holds `SKILL.md`, and that your editor meets the versions in [GitHub Copilot](#github-copilot-vs-code-visual-studio-copilot-cli). Or name it: "use the tf-newcomer-docs skill" |
+| Figures aren't exported on Windows | Check that `C:\Program Files\draw.io\draw.io.exe` exists. For a different install folder, tell the agent where `draw.io.exe` is |
 | Permission prompts for every script | Allow `python3` for the session when prompted, or add `Bash(python3:*)` to your Claude Code permissions |
 
 ## Evals
