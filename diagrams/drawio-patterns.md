@@ -76,6 +76,16 @@ A module's figure answers "what do I pass in, what does it create, and what do I
 - No legend. Each box's title says what it is, including the dashed `No effect yet` box.
 - The `tfnd=list` style key marks list boxes. The checker allows multi-line lists there, but checks each line's length.
 
+## Overview figure (setup + every run)
+
+Use it when the workflow's pieces are created by different repos or workspaces, or when the author wants the whole picture in one figure. It answers two questions at once: who sets each piece up, and what happens on every run. `examples/overview-setup-run.drawio` is the worked file.
+
+- **Same three columns** as a workflow figure, in two rows.
+- **Setup row (top).** One workspace box per owner (a repo, or a root in one) that creates pieces, such as "Vault config" and "AWS config", inside a "Config projects" zone. Name each box after its row in the doc's "Where each piece lives" table. Each box gets one unnumbered `creates` connector, in the request style, to the container it builds. No badges in this row. At most 4 setup boxes. With more owners, use one box per repo.
+- **Run row (below).** The workflow figure as usual, with badges 1 to N.
+- **Gap.** Leave at least 60 px between the rows, and route setup connectors through that gap, or along the setup row. Never route them through the run row. Order the setup boxes so their connectors don't cross: the box whose target is furthest right leaves from its right side, along the setup row, and the others drop into the gap.
+- **In the doc.** The paragraph under the figure names both rows ("The top row is setup ... The bottom row is every run, numbered to match the steps below").
+
 ## Connectors
 
 - Always set `source` and `target` to component ids, so the edge follows the components when someone moves them in draw.io.

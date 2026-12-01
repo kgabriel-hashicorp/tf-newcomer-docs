@@ -15,6 +15,9 @@ Run `scripts/check_diagrams.py` first, then go through every item below. An item
 - [ ] The doc doesn't link any example caller that `module_inventory.py` reported as `BROKEN`, and the author has been told about each one.
 - [ ] Every HCL block passed `terraform init -backend=false`, `validate` and `fmt -check`, or the delivery note says Terraform wasn't available.
 - [ ] If the module has `precondition`, `postcondition` or `check` blocks, every block that calls it also passed a mocked `terraform test` plan.
+- [ ] Workflow across several roots or repos: every piece is in the source map with its repo, root and workspace, and `workflow_inventory.py` ran over every location.
+- [ ] Every `DUPLICATE`, `POSSIBLE DUPLICATE` and `NO DEFINITION` was reported to the author. Nothing was called missing without a search of the whole repo, quoted in the report.
+- [ ] Links to other repos are full URLs, not relative paths.
 - [ ] Workflow: each system's behaviour (who logs in, token claims, defaults, renewal) matches its developer.hashicorp.com page, and the doc doesn't claim more than the page says.
 
 ## Reader path

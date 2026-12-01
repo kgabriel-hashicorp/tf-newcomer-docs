@@ -41,6 +41,15 @@ and the draw.io badges must match it number for number.
 | {{JWT auth method}} | {{The part of Vault that checks the token and maps it to a role.}} |
 | {{Secrets engine}} | {{The part of Vault that creates credentials for another system, here AWS.}} |
 
+<!-- Only when the pieces are created by more than one repo or root. This is the source map from SKILL.md step 2. Link other repos with full URLs. -->
+## Where each piece lives
+
+| Piece | Repo and folder | HCP Terraform workspace | Applied by |
+|---|---|---|---|
+| {{JWT auth method `jwt-tfc`}} | {{[vault-config](https://github.com/<org>/<repo>) `admin/namespaces`}} | {{`vault-admin-namespaces`}} | {{Vault admins}} |
+
+Set up in this order: {{AWS IAM user and roles, then the AWS secrets engine and its roles, then the JWT auth method, then the variable sets}}.
+
 ## Set it up
 
 <!-- Split into one-time admin setup and per-workspace setup when different people do each. -->
