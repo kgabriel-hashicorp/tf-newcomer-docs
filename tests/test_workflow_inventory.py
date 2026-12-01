@@ -158,6 +158,16 @@ class WorkflowInventoryTest(unittest.TestCase):
             p = subprocess.run([sys.executable, str(SCRIPT), tmp], capture_output=True, text=True, timeout=20)
         self.assertEqual(p.returncode, 0)
 
+    def test_reference_to_a_mount_resolves_so_duplicates_are_found(self):
+        """One root names the mount by reference (vault_x.y.path), the other by a literal: same role."""
+        mount = 'provider "vault" {\n  namespace = "apps"\n}\n\nresource "vault_aws_secret_backend" "aws" {\n  path = "aws"\n}\n\n'
+        role = 'resource "vault_aws_secret_backend_role" "deploy" {\n  backend         = %s\n  name            = "deploy"\n  credential_type = "assumed_role"\n}\n'
+        code, out = self.run_on({"a/main.tf": mount + role % "vault_aws_secret_backend.aws.path",
+                                 "b/main.tf": 'provider "vault" {\n  namespace = "apps"\n}\n\n' + role % '"aws"'})
+        self.assertRegex(out, r"role\s+aws/deploy  ns=apps  vault_aws_secret_backend_role\.deploy \(from vault_aws_secret_backend\.aws\)")
+        self.assertIn("DUPLICATE: role aws/deploy", out)
+        self.assertEqual(out.split("== NO DEFINITION", 1)[1].split("\n== ", 1)[0].strip().splitlines()[-1], "none found")
+
     def test_no_secrets(self):
         self.assertEqual(self.section("Exposed secrets").strip().splitlines()[-1], "none found")
 

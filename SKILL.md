@@ -1,6 +1,8 @@
 ---
 name: tf-newcomer-docs
-description: Generates first-time-user documentation and diagrams for Terraform modules and cross-system Terraform workflows (e.g. TFC + Vault + AWS). Use when asked to write onboarding docs, a README, a quickstart, or architecture/sequence diagrams for someone new to a module or workflow. Reads the repo, interviews the author, and produces markdown with Mermaid and draw.io diagrams.
+description: Generates first-time-user documentation and diagrams for Terraform modules and cross-system Terraform workflows (e.g. TFC + Vault + AWS). Use when asked to write onboarding docs, a README, a quickstart, or architecture/sequence diagrams for someone new to a module or workflow, or to bring a stale README back in line with the code. Reads the repo, interviews the author, and produces markdown with Mermaid and draw.io diagrams.
+license: MPL-2.0
+compatibility: Needs python3 (3.9+, standard library only) and terraform-docs. Terraform, the draw.io desktop app and mermaid-cli (mmdc) are optional and enable HCL validation, .drawio.svg export and Mermaid syntax checks.
 ---
 
 # tf-newcomer-docs
@@ -59,7 +61,7 @@ Done when you can say in one sentence what the reader will have at the end, e.g.
 Build an **inventory** from the code itself, not from an existing README. A README may be stale. For a module, start with the inventory script. It reads the module through `terraform-docs json`, so `terraform-docs` must be installed (`brew install terraform-docs`):
 
 ```shell
-python3 <skill-dir>/scripts/module_inventory.py <module-dir>
+python3 "${CLAUDE_SKILL_DIR}"/scripts/module_inventory.py <module-dir>
 ```
 
 From `terraform-docs` it takes the requirements and the **counts** of variables, outputs, resources and data sources. It adds each variable's sensitive and validation flags, each resource's `count`/`for_each`, and five checks `terraform-docs` doesn't do:
@@ -79,7 +81,7 @@ Then read the code the script points at: what each resource does and when it's c
 For a workflow, run the workflow inventory over every location. For a module that is also a workflow, the locations are its example roots:
 
 ```shell
-python3 <skill-dir>/scripts/workflow_inventory.py <location> [<location> ...]
+python3 "${CLAUDE_SKILL_DIR}"/scripts/workflow_inventory.py <location> [<location> ...]
 ```
 
 For each root it lists its git remote, branch and path in the repo (with a browse URL for GitHub and GitLab remotes), the HCP Terraform workspace, the Vault provider namespaces, the module calls, and every mount, role, policy, namespace, IAM role and user, variable set and `TFC_*` variable, by `file:line`. From that, build the **source map**: one row per piece of the workflow, giving the repo and root that creates it, its URL from the script's `url:` line, its workspace, and who applies it when the author names owners. Then check the **joins**. The roots connect only through names (namespace, mount path, role name, role ARN, auth mount, HCP Terraform project), so each name must mean the same thing on both sides. Report to the author in step 3:
@@ -131,6 +133,7 @@ When existing docs are being merged, the author's structure wins over the templa
 
 - With several existing docs, merge into the one a newcomer reads first (a getting-started guide, else the README). Leave the others alone, apart from links to files you rename or remove.
 - Put the step list, the figure and the sequence in the author's own "how it works" or "flow" section, keeping their phase names as labels over groups of steps.
+- Copy the author's diagrams character for character: every Mermaid block in the doc and every figure file, labels included. Rewording a label that is already true counts as a change. If the code proves a label wrong, leave the block as it is and put the label and its fix in the delivery note. Your own figure goes beside theirs, never into it.
 - Keep the author's opening if it already says what the reader will have. Add the story sentence only if it doesn't.
 - When the module's Inputs and Outputs tables already live in a terraform-docs README, link to it. Don't generate a second copy.
 - Fix what the repo proves wrong in the doc you are merging into, such as a link to an empty or missing file, a path that moved, or an example nobody mentions. Errors you find in the other docs go in the delivery note, not into those docs.
@@ -159,7 +162,7 @@ Last, when the `drawio` CLI is available (`drawio`, or `/Applications/draw.io.ap
 1. Run the diagram checker:
 
    ```shell
-   python3 <skill-dir>/scripts/check_diagrams.py <output-dir>
+   python3 "${CLAUDE_SKILL_DIR}"/scripts/check_diagrams.py <output-dir>
    ```
 
    Fix every `ERROR`, and fix or justify every `WARN`. If the project overrides the palette (a "Style overrides" section in its `CONTEXT.md` or its own `STYLE_PREFERENCES.md`), add `--tokens <that file>` after the paths, so its colours are accepted. When merging into existing docs, pass only the files you wrote or changed (the doc and its figures), not the whole folder. Leave existing figures, and the author's existing Mermaid blocks inside the doc you changed, as they are. The checker takes whole files, so it will also report the author's blocks in a doc you changed: fix warnings only in what you wrote, and list the rest in the delivery note as kept.

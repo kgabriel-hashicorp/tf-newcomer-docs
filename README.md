@@ -4,11 +4,39 @@ A Claude skill that writes documentation for readers new to a Terraform module o
 
 ## Install
 
-Link this folder into your skills directory once:
+### Claude Code (plugin)
+
+```text
+/plugin marketplace add kgabriel-hashicorp/tf-newcomer-docs
+/plugin install tf-newcomer-docs@tf-newcomer-docs
+```
+
+On Claude Code 2.1.275 or later, one line does both:
+
+```text
+/plugin install tf-newcomer-docs --marketplace kgabriel-hashicorp/tf-newcomer-docs
+```
+
+Run `/reload-plugins` or restart Claude Code, then check it loaded with `/plugin`. To get a new release, run `/plugin marketplace update tf-newcomer-docs`.
+
+### Claude.ai and Claude desktop
+
+Build the skill zip from a clone. It leaves out the evals, tests and plugin files:
 
 ```shell
-ln -s "$PWD" ~/.claude/skills/tf-newcomer-docs
+git archive --prefix=tf-newcomer-docs/ -o tf-newcomer-docs.zip HEAD
 ```
+
+Upload `tf-newcomer-docs.zip` in **Settings → Capabilities → Skills**, with code execution turned on. This route is untested and limited: the sandbox has Python but not `terraform-docs`, Terraform or draw.io. The workflow inventory and diagram checker run there, but the module inventory needs `terraform-docs`, HCL blocks can't be validated, and figures stay as `.drawio` files. Use Claude Code for the full workflow.
+
+### From a clone (for working on the skill)
+
+```shell
+git clone https://github.com/kgabriel-hashicorp/tf-newcomer-docs.git
+ln -s "$PWD/tf-newcomer-docs" ~/.claude/skills/tf-newcomer-docs
+```
+
+Changes to the clone take effect in the next session. Don't install both ways at once: the plugin and the link would each load the skill.
 
 ## Usage
 
@@ -51,7 +79,8 @@ If you edit a figure by hand, that file becomes the source of truth. The skill a
 | `examples/` | Two worked module figures (small and large), a TFC → Vault → AWS figure with its matching step list, a two-apply workflow where one component talks to many systems and people do steps by hand, and an overview figure that adds who sets each piece up |
 | `STYLE_PREFERENCES.md` | House rules for voice, structure, code blocks, tables and diagrams. A project's own copy overrides it |
 | `CONTEXT.example.md` | The shape of an optional `CONTEXT.md` with client names, audience, links and style overrides |
-| `tests/` | Regression tests for both inventory scripts and the checker's label rules (`python3 tests/test_module_inventory.py`, `python3 tests/test_workflow_inventory.py`, `python3 tests/test_check_diagrams.py`) |
+| `evals/` | Trigger evals, task evals and a GEPA runner for measuring and optimising the skill. See [evals/README.md](evals/README.md) |
+| `tests/` | Regression tests for both inventory scripts and the checker's label rules (`python3 tests/test_module_inventory.py`, `python3 tests/test_workflow_inventory.py`, `python3 tests/test_check_diagrams.py`), and for the eval harness (`python3 tests/test_evals.py`) |
 
 ## Required tools
 

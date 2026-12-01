@@ -1,0 +1,22 @@
+[
+ {
+  "name": "terraform-module",
+  "description": "Creates and extends reusable Terraform modules that follow team standards, writing every resource from the provider's Terraform Registry docs at the pinned version, with variables, outputs, an example, mocked offline tests and a README, then checks them with fmt, validate and terraform test. Never hardcodes credentials and never applies. Use when the user asks to create, write or scaffold a Terraform module, to add an option, resource or input to an existing module, or to turn resources in a root configuration into a reusable module."
+ },
+ {
+  "name": "vault-check-my-cluster",
+  "description": "READ-ONLY lay of the land for a HashiCorp Vault cluster. Collects version and edition, node and replication state, storage, licence, the namespace tree, every auth method and secrets engine with mount counts and running plugin versions, and explains it. Use when the user asks what's in their Vault, for an overview, inventory or lay of the land of a Vault cluster. Never changes Vault."
+ },
+ {
+  "name": "vault-upgrade-analyzer",
+  "description": "Read-only Vault upgrade impact analysis. Compares two HashiCorp Vault versions and reports the breaking changes, new behaviour, deprecations, known issues, security fixes and improvements that matter. Use whenever the user asks what upgrading Vault would change or break, whether an upgrade is safe, or what changed between two Vault versions."
+ },
+ {
+  "name": "code-review",
+  "description": "Reviews the current diff, a pull request or a branch for correctness bugs and broken project rules, and reports findings. Use when the user asks to review code, a PR or their changes."
+ },
+ {
+  "name": "architecture-diagram",
+  "description": "Draws a general software architecture diagram (services, queues, databases, networks) from a description, Helm charts, Kubernetes manifests or docker-compose files, as Mermaid or draw.io. Use when the user asks for an architecture, deployment or network diagram of an application. Not for Terraform module or Terraform workflow documentation."
+ }
+]

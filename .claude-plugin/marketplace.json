@@ -1,0 +1,14 @@
+{
+  "name": "tf-newcomer-docs",
+  "description": "Newcomer documentation and diagrams for Terraform modules and workflows.",
+  "owner": {
+    "name": "kgabriel-hashicorp"
+  },
+  "plugins": [
+    {
+      "name": "tf-newcomer-docs",
+      "source": "./",
+      "description": "Newcomer READMEs and docs for Terraform modules and cross-system workflows, with matching draw.io and Mermaid diagrams."
+    }
+  ]
+}

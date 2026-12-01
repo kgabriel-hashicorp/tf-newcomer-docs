@@ -1,0 +1,146 @@
+[
+ {
+  "query": "write a README for our vpc module, the people reading it have never used it before",
+  "should_trigger": true
+ },
+ {
+  "query": "can you document modules/eks-cluster for new joiners? inputs, outputs and a diagram of what it creates",
+  "should_trigger": true
+ },
+ {
+  "query": "I need onboarding docs for the terraform in this repo. someone starting next week has to understand how the workspace gets its AWS creds from vault",
+  "should_trigger": true
+ },
+ {
+  "query": "draw me a sequence diagram and an architecture diagram of how our TFC workspaces authenticate to Vault with JWT, and write up the steps for someone new",
+  "should_trigger": true
+ },
+ {
+  "query": "our vault namespaces, auth methods and secrets engines are set up across three terraform repos. nobody new can follow it. can you write a doc that explains the whole flow end to end with diagrams",
+  "should_trigger": true
+ },
+ {
+  "query": "the readme in modules/rds is out of date and confusing for newcomers, bring it in line with the code and add a draw.io figure",
+  "should_trigger": true
+ },
+ {
+  "query": "quickstart for this terraform module pls, reader has never run terraform",
+  "should_trigger": true
+ },
+ {
+  "query": "Explain to a new engineer how the cluster in this folder gets built by terraform, step by step, with a diagram. write it to docs/",
+  "should_trigger": true
+ },
+ {
+  "query": "make an inputs -> resources -> outputs diagram for the terraform module in ./network and put it in the README with a short intro for first-time users",
+  "should_trigger": true
+ },
+ {
+  "query": "we just onboarded a team to HCP Terraform + Vault dynamic credentials. I need a getting-started guide for them based on what's actually in the config repo",
+  "should_trigger": true
+ },
+ {
+  "query": "write newcomer documentation for the terraform workflow in infra/, it spans vault, aws and tfc and I want mermaid plus drawio",
+  "should_trigger": true
+ },
+ {
+  "query": "readme for ./modules/alb",
+  "should_trigger": true
+ },
+ {
+  "query": "I added two variables to modules/cache last week and the README still shows the old ones. sort it out",
+  "should_trigger": true
+ },
+ {
+  "query": "nobody understands how our deploy pipeline gets its cloud creds. it's all in the infra-live repo (terraform). can you make that understandable, with a picture",
+  "should_trigger": true
+ },
+ {
+  "query": "add a mermaid diagram to docs/how-it-works.md showing what happens when a workspace run starts, it's the vault jwt setup in this repo",
+  "should_trigger": true
+ },
+ {
+  "query": "we're handing the platform/ terraform over to another team next month. they need something to read first",
+  "should_trigger": true
+ },
+ {
+  "query": "turn modules/queue/variables.tf and outputs.tf into a proper usage section with an example and a figure",
+  "should_trigger": true
+ },
+ {
+  "query": "can you write me a terraform module for an s3 bucket? versioning on, encrypted, no public access",
+  "should_trigger": false
+ },
+ {
+  "query": "add an optional IAM instance profile to our ec2 module in modules/ec2, existing callers shouldn't have to change",
+  "should_trigger": false
+ },
+ {
+  "query": "terraform plan fails with 'Error: Unsupported argument' in modules/vpc/main.tf line 14, what's wrong?",
+  "should_trigger": false
+ },
+ {
+  "query": "what would break if we upgrade vault from 1.16 to 1.19?",
+  "should_trigger": false
+ },
+ {
+  "query": "give me an overview of what's in our vault cluster: auth methods, secrets engines, namespaces",
+  "should_trigger": false
+ },
+ {
+  "query": "review this pull request for the vpc module and tell me if the variable validation is right",
+  "should_trigger": false
+ },
+ {
+  "query": "write a README for our python CLI tool, it's a click app in src/",
+  "should_trigger": false
+ },
+ {
+  "query": "explain what a terraform module is and when I should use count vs for_each",
+  "should_trigger": false
+ },
+ {
+  "query": "draw an architecture diagram of our kubernetes ingress setup from these helm charts",
+  "should_trigger": false
+ },
+ {
+  "query": "run terraform-docs on modules/rds and commit the result",
+  "should_trigger": false
+ },
+ {
+  "query": "write the release notes for v2.3.0 of the terraform-aws-network module from the git log",
+  "should_trigger": false
+ },
+ {
+  "query": "convert this terraform module to opentofu and fix whatever doesn't work",
+  "should_trigger": false
+ },
+ {
+  "query": "write a Sentinel policy that blocks public S3 buckets",
+  "should_trigger": false
+ },
+ {
+  "query": "create a terraform module for a postgres RDS instance and include a README",
+  "should_trigger": false
+ },
+ {
+  "query": "what does the module in modules/vpc actually do? just tell me, I don't need a file",
+  "should_trigger": false
+ },
+ {
+  "query": "document which auth methods and secrets engines are enabled on our production vault cluster right now",
+  "should_trigger": false
+ },
+ {
+  "query": "write a runbook for rotating the root credentials of the vault aws secrets engine",
+  "should_trigger": false
+ },
+ {
+  "query": "generate an ADR for why we chose vault-backed dynamic credentials over OIDC straight to AWS",
+  "should_trigger": false
+ },
+ {
+  "query": "our onboarding doc for the terraform repo is fine, I just need you to fix the broken markdown table in section 3",
+  "should_trigger": false
+ }
+]
