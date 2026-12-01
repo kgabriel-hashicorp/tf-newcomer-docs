@@ -38,7 +38,7 @@ Before placing anything, order the components inside each column using the conne
 
 ## Style strings
 
-Copy these exactly. Write colours as token hex values from `style-tokens.md`. The checker rejects any colour that isn't in that file.
+Copy these exactly. Write colours as token hex values from `style-tokens.md`. The checker warns about any colour that isn't in that file.
 
 | Element | `style` |
 |---|---|
@@ -72,6 +72,9 @@ A module's figure answers "what do I pass in, what does it create, and what do I
 - Draw outputs level with the resource that produces them, and connect **every** output you show. If there are more outputs than fit, show the key ones and add a muted text line, such as `+22 more outputs`.
 - Connectors have no labels. The dashed box gets no connector, because it feeds nothing.
 - Get the `+N more` counts from `module_inventory.py --groups`, never by counting by hand.
+- A list line holds 40 characters. When a resource address is longer, drop the provider prefix first (`vpc_endpoint_security_group_association.console_access`), then the resource name, and record each shortened address in the fidelity ledger. This is the one place a label may differ from the code.
+- A local module call is a line of its own, written `module.<name>`, in the box for what it creates.
+- With more than 6 resources, group them into boxes by what they are for, with a title such as "DNS" or "Admin login (optional)", as `examples/module-io-large.drawio` does.
 - If the reader must authenticate first, add a small component box above the Inputs column (e.g. "Vault auth") with a connector to the resources. Keep it generic.
 - No legend. Each box's title says what it is, including the dashed `No effect yet` box.
 - The `tfnd=list` style key marks list boxes. The checker allows multi-line lists there, but checks each line's length.
@@ -122,17 +125,20 @@ Badges carry the doc's step numbers, from 1 to N with no gaps and no extras.
 - **A step that is a message** gets a top-level badge (`parent="1"`) just above its connector. A request's badge goes near the connector's start. Its response's badge goes near the other end of the same connector. One connector carries at most two badges.
 - Keep badge centres at least 40 px apart, so each badge clearly belongs to one connector or component. A component's own badge and the badge on a connector leaving its top-right corner are the usual clash. `check_diagrams.py` warns on any pair closer than that.
 - Top-level badges don't follow when components move. After moving anything, check the badges.
-- Put a badge beside its own line, clear of the connector's label and not halfway between two parallel lines. On a bent connector, the first straight run after the bend is usually the clearest place.
+- Put a badge beside its own line, clear of the connector's label and not halfway between two parallel lines. On a bent connector, the first straight run after the bend is usually the clearest place. When two connectors run side by side, put each badge on its line's outer side: above the upper line, below the lower one, left of the left one, right of the right one.
+- A connector label must fit in the clear space its line crosses. Between two containers, leave a gap at least as wide as the label, or shorten the label.
 
 ## Export for GitHub
 
 GitHub doesn't render `.drawio` files. When the draw.io desktop CLI is installed (`drawio`, or `/Applications/draw.io.app/Contents/MacOS/draw.io` on macOS), export an editable SVG next to the source:
 
 ```shell
-drawio --export --format svg --embed-diagram --border 10 --output docs/diagrams/<stem>.drawio.svg docs/diagrams/<stem>.drawio
+drawio --export --format svg --embed-diagram --embed-svg-fonts false --theme light --border 10 --output docs/diagrams/<stem>.drawio.svg docs/diagrams/<stem>.drawio
 ```
 
 Before the final export, export a PNG to a temporary folder (`--format png`, without `--embed-diagram`) and look at it. The checker can't see a connector crossing another, a label that overflows its box or a badge sitting on a label.
+
+`--theme light` keeps the palette fixed. Without it, the SVG adapts to the viewer and swaps in draw.io's own dark colours in dark mode. `--embed-svg-fonts false` keeps the file small: a module figure is about 60 KB, against about 800 KB with the fonts embedded. The text then uses the font list in each style, so a viewer without Inter sees Helvetica or Arial.
 
 The `.drawio.svg` file both renders on GitHub and reopens in draw.io, so delete the `.drawio` once the export succeeds. Embed the SVG in the doc with `![<Figure title>](diagrams/<stem>.drawio.svg)`. `check_diagrams.py` reads the diagram embedded in a `.drawio.svg`, so rerun it on the exported file. If the CLI isn't installed, keep the `.drawio`, link to it, and say in the delivery note that the export was skipped.
 

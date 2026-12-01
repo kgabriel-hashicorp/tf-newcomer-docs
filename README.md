@@ -49,6 +49,8 @@ If you edit a figure by hand, that file becomes the source of truth. The skill a
 | `scripts/workflow_inventory.py` | Workflow inventory across roots and repos: what each root creates and its repo URL, plus duplicates, names nothing defines, and root credentials Terraform sets |
 | `scripts/check_diagrams.py` | Validator for `.drawio` and `.drawio.svg` files and Mermaid blocks (Python 3, stdlib only) |
 | `examples/` | Two worked module figures (small and large), a TFC → Vault → AWS figure with its matching step list, a two-apply workflow where one component talks to many systems and people do steps by hand, and an overview figure that adds who sets each piece up |
+| `STYLE_PREFERENCES.md` | House rules for voice, structure, code blocks, tables and diagrams. A project's own copy overrides it |
+| `CONTEXT.example.md` | The shape of an optional `CONTEXT.md` with client names, audience, links and style overrides |
 | `tests/` | Regression tests for both inventory scripts and the checker's label rules (`python3 tests/test_module_inventory.py`, `python3 tests/test_workflow_inventory.py`, `python3 tests/test_check_diagrams.py`) |
 
 ## Required tools

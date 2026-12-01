@@ -77,6 +77,87 @@ class WorkflowInventoryTest(unittest.TestCase):
         self.assertIn("repo: git@github.com:example-org/modules-repo.git  branch: main  path: aws-creds/iam", out)
         self.assertIn("url: https://github.com/example-org/modules-repo/tree/main/aws-creds/iam", out)
 
+    def run_on(self, files, *extra_paths, git_remote=None):
+        """Run the script on a temporary tree: files maps relative paths to contents."""
+        with tempfile.TemporaryDirectory() as tmp:
+            for rel, text in files.items():
+                f = Path(tmp) / rel
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_text(text)
+            if git_remote:
+                subprocess.run(["git", "-C", tmp, "init", "-q", "-b", "main"], check=True)
+                subprocess.run(["git", "-C", tmp, "remote", "add", "origin", git_remote], check=True)
+            p = subprocess.run([sys.executable, str(SCRIPT), tmp, *[str(Path(tmp) / e) for e in extra_paths]],
+                               capture_output=True, text=True)
+            return p.returncode, p.stdout + p.stderr
+
+    def test_one_line_blocks_and_heredocs(self):
+        """A one-line provider block makes a root; a '}' at column 0 in a heredoc doesn't end the block."""
+        code, out = self.run_on({"root/main.tf": (
+            'provider "vault" {}\n\n'
+            'resource "vault_policy" "p" {\n  policy = <<EOT\npath "kv/*" {\n  capabilities = ["read"]\n}\nEOT\n  name   = "reader"\n}\n\n'
+            'resource "vault_mount" "kv" {\n  path = "kv" // the team mount\n  type = "kv"\n}\n')})
+        self.assertEqual(code, 0)
+        self.assertIn("== Roots (1)", out)
+        self.assertRegex(out, r"policy\s+reader  ")
+        self.assertRegex(out, r"mount\s+kv  ")  # the // comment is dropped, so it isn't a guess (~kv)
+
+    def test_role_without_backend_uses_the_default_mount(self):
+        code, out = self.run_on({"root/main.tf": (
+            'provider "vault" {}\n\nresource "vault_jwt_auth_backend" "j" {}\n\n'
+            'resource "vault_jwt_auth_backend_role" "r" {\n  role_name  = "ci"\n  user_claim = "sub"\n}\n')})
+        self.assertRegex(out, r"role\s+jwt/ci  .*provider default mount")
+        self.assertEqual(out.split("== NO DEFINITION", 1)[1].split("\n== ", 1)[0].strip().splitlines()[-1], "none found")
+
+    def test_remote_credentials_are_not_printed(self):
+        code, out = self.run_on({"root/main.tf": 'provider "vault" {}\n'},
+                                git_remote="https://deploy:not-a-real-token@github.com/example-org/infra.git")
+        self.assertNotIn("not-a-real-token", out)
+        self.assertIn("repo: https://github.com/example-org/infra.git", out)
+
+    def test_browse_url_only_for_known_hosts(self):
+        code, out = self.run_on({"root/main.tf": 'provider "vault" {}\n'},
+                                git_remote="git@bitbucket.org:example-org/infra.git")
+        self.assertNotIn("url:", out)
+
+    def test_overlapping_paths_and_unnamed_objects_are_not_duplicates(self):
+        files = {"a/main.tf": 'provider "aws" {}\n\nresource "aws_iam_role" "one" {\n  name_prefix = "a-"\n}\n\n'
+                              'resource "aws_iam_role" "two" {\n  name_prefix = "b-"\n}\n\nresource "aws_iam_role" "named" {\n  name = "ci"\n}\n'}
+        code, out = self.run_on(files, "a")  # the folder is passed twice: as the tree and by itself
+        self.assertEqual(out.split("== DUPLICATE", 1)[1].split("\n== ", 1)[0].strip().splitlines()[-1], "none found")
+
+    def test_no_roots_is_an_error(self):
+        code, out = self.run_on({"mod/main.tf": 'variable "x" {}\n'})
+        self.assertEqual(code, 1)
+        self.assertIn("No Terraform roots found", out)
+
+    def test_remote_backend_workspace(self):
+        code, out = self.run_on({"root/main.tf": (
+            'terraform {\n  backend "remote" {\n    organization = "example-org"\n    workspaces {\n      name = "vault-admin"\n    }\n  }\n}\n')})
+        self.assertIn("workspace: example-org / vault-admin (remote backend)", out)
+
+    def test_sensitive_variable_values_are_hidden(self):
+        token = "hvs." + "Ab1" * 10
+        code, out = self.run_on({"root/main.tf": (
+            'provider "tfe" {}\n\n'
+            'resource "tfe_variable" "addr" {\n  key   = "TFC_VAULT_ADDR"\n  value = "https://vault.example.com"\n}\n\n'
+            'resource "tfe_variable" "tok" {\n  key       = "TFC_VAULT_CUSTOM"\n  value     = "%s"\n  sensitive = true\n}\n\n' % token
+            + 'resource "tfe_variable" "named" {\n  key   = "TFC_WORKLOAD_TOKEN"\n  value = "plain-looking-value"\n}\n')})
+        self.assertNotIn(token, out)
+        self.assertNotIn("plain-looking-value", out)
+        self.assertIn("TFC_VAULT_ADDR  = https://vault.example.com", out)
+        self.assertEqual(out.count("= <hidden>"), 2)
+
+    def test_long_lines_do_not_hang(self):
+        """A line of 200,000 spaces used to take minutes in the attribute regex."""
+        files = {"root/main.tf": 'provider "vault" {}\n\nresource "vault_mount" "m" {\n  path ' + " " * 200000 + '= "x"' + " " * 200000 + "#\n}\n"}
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "root" / "main.tf"
+            f.parent.mkdir()
+            f.write_text(files["root/main.tf"])
+            p = subprocess.run([sys.executable, str(SCRIPT), tmp], capture_output=True, text=True, timeout=20)
+        self.assertEqual(p.returncode, 0)
+
     def test_no_secrets(self):
         self.assertEqual(self.section("Exposed secrets").strip().splitlines()[-1], "none found")
 
