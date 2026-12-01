@@ -42,7 +42,7 @@ draw.io has no medium weight, so Inter Medium renders as Regular there. Always w
 
 | Token | Value |
 |---|---|
-| Canvas width | 1600 px. Height fits the content (about 450 for one band, 520 to 920 for two) |
+| Canvas width | 1600 px for a workflow or overview figure, 1160 px for a module figure. Height fits the content (about 450 for one band, 520 to 920 for two) |
 | Grid | 10 px. Put every coordinate on the grid. The exception is a module figure's list boxes: their height comes from their line count (26 + 17 per line), so the boxes and the outputs centred on them can sit off the grid |
 | Margin | 40 px from the canvas edge to any element |
 | Component | 160 × 60 rounded box, 1.2 px `tilestroke`, arc 3. Never stretch one to fit more connectors. A workspace box may be up to 200 wide for a long name |
@@ -74,7 +74,7 @@ These come from the three references and from what a newcomer can take in at onc
 | Workflow architecture (draw.io) | ≤ 12 | ≤ 14 | ≤ 3 | ≤ 10 badges |
 | Sequence (Mermaid) | ≤ 5 participants | ≤ 12 messages | n/a | 1 `alt` or `opt` block, no nesting |
 
-Labels: no more than 3 words or 24 characters for components, and no more than 3 words for connectors. Never use a sentence. The exception is list boxes in a module figure: up to 12 lines of 40 characters or fewer, each a variable name, a resource address or a short fact.
+Labels: no more than 3 words or 24 characters for components, and no more than 3 words for connectors. Column headers, container labels and Mermaid subgraph titles may run to 4 words or 32 characters. Never use a sentence. The exception is list boxes in a module figure: up to 12 lines of 40 characters or fewer, each a variable name, a resource address or a short fact.
 
 When a figure is over budget, cut in this order and record each cut in the fidelity ledger:
 1. Duplicates. Draw `Workspace ×N` once.

@@ -11,8 +11,8 @@ Each path is a repo or a folder in one. The script finds every Terraform root un
     its module calls, and the Vault, HCP Terraform and AWS IAM objects it defines, by file:line
   - DUPLICATE: the same object (mount, role, policy, namespace, IAM role/user, variable set)
     defined in more than one place. Each apply would overwrite the other's settings
-  - NO DEFINITION: a role whose mount, or a module whose auth mount, isn't defined in any of
-    the paths given. It's either in a repo you didn't pass, or missing
+  - NO DEFINITION: a role whose mount isn't defined in any of the paths given. It's either in
+    a repo you didn't pass, or missing. Mounts that modules use aren't checked
   - ROOT CREDENTIALS set by Terraform: a mount whose resource or module call passes a static credential
     (access_key, secret_key, password, ...). If anyone also rotates it (`rotate-root`), the next apply
     writes the old value back. Input names only, never values
@@ -36,12 +36,12 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from module_inventory import SECRET_PATTERNS  # noqa: E402
+from module_inventory import HEREDOC, SECRET_PATTERNS, block_end  # noqa: E402
 
 SKIP_DIRS = {".terraform", ".git", "node_modules"}
 EXAMPLE_DIRS = {"examples", "_examples", "test", "tests", "fixtures"}
-TOP = re.compile(r'^(resource|data|module|provider|variable|locals|terraform|output|check|removed|import|moved)\b([^{\n]*)\{\s*$', re.M)
-HEREDOC = re.compile(r"<<-?\s*([A-Z_]+)\s*$")
+TOP = re.compile(r'^(resource|data|module|provider|variable|locals|terraform|output|check|removed|import|moved)\b([^{\n]*)\{', re.M)
+BROWSE_HOSTS = ("github", "gitlab")
 UNSET = "<unset>"
 CRED_INPUTS = ("access_key", "secret_key", "password", "bindpass", "credentials", "client_secret",
                "private_key", "secret_id", "token")
@@ -58,7 +58,7 @@ def browse_url(remote, branch, path):
     """https://host/org/repo/tree/<branch>/<path> for an ssh or https remote, or '' when it can't tell."""
     m = re.match(r"^(?:git@|ssh://git@)([^:/]+)[:/](.+?)(?:\.git)?/?$", remote) or \
         re.match(r"^https?://(?:[^@/]+@)?([^/]+)/(.+?)(?:\.git)?/?$", remote)
-    if not m or not branch:
+    if not m or not branch or not any(h in m.group(1).lower() for h in BROWSE_HOSTS):
         return ""
     return f"https://{m.group(1)}/{m.group(2)}/tree/{branch}" + (f"/{path}" if path and path != "." else "")
 
@@ -72,7 +72,8 @@ def repo_info(d):
     head = git(top, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
     branch = head.split("/", 1)[1] if "/" in head else git(top, "branch", "--show-current")
     path = Path(d).resolve().relative_to(Path(top).resolve()).as_posix()
-    return remote, branch, path, browse_url(remote, branch, path)
+    # Never print credentials embedded in a remote (https://user:token@host/...).
+    return re.sub(r"://[^@/\s]+@", "://", remote), branch, path, browse_url(remote, branch, path)
 
 
 def read(p):
@@ -83,11 +84,38 @@ def read(p):
 
 
 def blocks(text):
-    """Yield (kind, labels, body, line) for each top-level block. A block ends at the first line that is exactly '}'."""
-    for m in TOP.finditer(text):
-        end = re.search(r"^\}\s*$", text[m.end():], re.M)
-        body = text[m.end(): m.end() + (end.start() if end else len(text))]
+    """Yield (kind, labels, body, line) for each top-level block, one-line blocks included.
+
+    A block ends at the first line that is exactly '}', ignoring heredocs (see block_end).
+    """
+    pos = 0
+    while True:
+        m = TOP.search(text, pos)
+        if not m:
+            return
+        end = block_end(text, m.end())
+        body = text[m.end():end].rstrip()
+        body = body[:-1] if body.endswith("}") else body
         yield m.group(1), re.findall(r'"([^"]+)"', m.group(2)), body, text.count("\n", 0, m.start()) + 1
+        pos = max(end, m.end())
+
+
+def strip_comment(value):
+    """Drop a trailing # or // comment that is outside any quoted string."""
+    in_str, i = False, 0
+    while i < len(value):
+        c = value[i]
+        if in_str:
+            if c == "\\":
+                i += 1
+            elif c == '"':
+                in_str = False
+        elif c == '"':
+            in_str = True
+        elif c == "#" or value.startswith("//", i):
+            return value[:i].rstrip()
+        i += 1
+    return value.rstrip()
 
 
 def attrs(body):
@@ -101,7 +129,7 @@ def attrs(body):
         if depth == 0:
             m = re.match(r"^\s*([A-Za-z_][\w-]*)\s*=\s*(.+?)\s*$", line)
             if m and m.group(1) not in out:
-                out[m.group(1)] = re.sub(r'\s+(#|//).*$', "", m.group(2)) if '"' not in m.group(2).split("#")[-1] else m.group(2)
+                out[m.group(1)] = strip_comment(m.group(2))
         h = HEREDOC.search(line)
         if h:
             heredoc = h.group(1)
@@ -202,6 +230,13 @@ def inventory(root):
                 a, w = attrs(cloud), attrs(nested(cloud, "workspaces"))
                 ws = " / ".join(x for x in (root.value(a.get("organization"))[0], root.value(w.get("project"))[0],
                                             root.value(w.get("name"))[0] or root.value(w.get("tags"))[0]) if x)
+            remote = re.search(r'^\s*backend\s+"remote"\s*\{', body, re.M)
+            if remote and not ws:
+                rb = nested(body[remote.start():], r'backend\s+"remote"')
+                a, w = attrs(rb), attrs(nested(rb, "workspaces"))
+                ws = " / ".join(x for x in (root.value(a.get("organization"))[0],
+                                            root.value(w.get("name"))[0] or root.value(w.get("prefix"))[0]) if x)
+                ws = ws and ws + " (remote backend)"
 
     objects, refs, modules, unresolved, creds = [], [], [], [], []
 
@@ -242,16 +277,20 @@ def inventory(root):
         if rtype.startswith("vault_"):
             ns = ns_of(a, body)
             if rtype == "vault_mount" or rtype.endswith("_secret_backend") or rtype.endswith("_auth_backend"):
-                default = "jwt" if rtype == "vault_jwt_auth_backend" else \
-                    root.value(a.get("type"))[0] if rtype == "vault_auth_backend" else \
-                    rtype[len("vault_"):-len("_secret_backend")] if rtype.endswith("_secret_backend") else None
-                path, note = val(a, "path", default)
+                # The mount path is `path`, or `backend` on the secret backends that name it so.
+                # Unset, the provider uses the mount type: jwt, github, aws, nomad, terraform, ...
+                default = (root.value(a.get("type"))[0] or "jwt") if rtype == "vault_jwt_auth_backend" else \
+                    root.value(a.get("type"))[0] if rtype in ("vault_auth_backend", "vault_mount") else \
+                    "terraform" if rtype == "vault_terraform_cloud_secret_backend" else \
+                    re.sub(r"^vault_|_(auth|secret)_backend$", "", rtype)
+                path, note = val(a, "path" if "path" in a or "backend" not in a else "backend", default)
                 objects.append(("mount", path, ns, f"{rtype}.{rname}{note}", *where))
                 set_creds = [k for k in CRED_INPUTS if k in a]
                 if set_creds:
                     creds.append((path, ns, f"{rtype}.{rname}", set_creds, *where))
-            elif rtype.endswith("_role") and "backend" in a:
-                backend, n1 = root.value(a["backend"])
+            elif rtype.endswith("_role") and ("backend" in a or re.fullmatch(r"vault_\w+_(auth|secret)_backend_role", rtype)):
+                implied = re.sub(r"^vault_|_(auth|secret)_backend_role$", "", rtype)
+                backend, n1 = root.value(a["backend"]) if "backend" in a else (implied, " (provider default mount)")
                 name, n2 = root.value(a.get("name") or a.get("role_name"))
                 extra = ""
                 if "credential_type" in a:
@@ -266,7 +305,10 @@ def inventory(root):
             elif rtype == "vault_namespace":
                 objects.append(("namespace", join_ns(ns if ns != UNSET else None, root.value(a.get("path"))[0]), ns, f"{rtype}.{rname}", *where))
         elif rtype in ("aws_iam_role", "aws_iam_user"):
-            objects.append((rtype[4:], root.value(a.get("name"))[0], "", f"{rtype}.{rname}", *where))
+            name = root.value(a.get("name"))[0]
+            if name is None and "name_prefix" in a:  # AWS adds a random suffix, so the name isn't known
+                name = "?name_prefix " + str(root.value(a["name_prefix"])[0]).lstrip("?")
+            objects.append((rtype[4:], name, "", f"{rtype}.{rname}", *where))
         elif rtype == "tfe_variable_set":
             objects.append(("variable set", root.value(a.get("name"))[0], "", f"{rtype}.{rname}", *where))
         elif rtype == "tfe_variable":
@@ -276,7 +318,7 @@ def inventory(root):
                 objects.append(("env var", key, "", f"= {v}", *where))
     for o in objects:
         for part in (o[1], o[2]):
-            if isinstance(part, str) and part.startswith("?"):
+            if isinstance(part, str) and "?" in part:
                 unresolved.append(o)
                 break
     return ws, provider_ns, modules, objects, refs, unresolved, creds
@@ -293,28 +335,36 @@ def main():
     ap.add_argument("--include-examples", action="store_true")
     a = ap.parse_args()
 
-    roots, modules_only, secrets = [], [], []
+    roots, modules_only, secrets, seen_dirs, seen_files = [], [], [], set(), set()
     for p in map(Path, a.paths):
         base = p.resolve()
         if not base.is_dir():
             sys.exit(f"not a folder: {p}")
         for d, files in find_roots(base, a.include_examples).items():
+            if d in seen_dirs:  # paths given overlap: read each folder once
+                continue
+            seen_dirs.add(d)
             top = next((q for q in [d, *d.parents] if (q / ".git").exists()), base.parent)
             label = str(d.relative_to(top.parent))
             r = Root(d, label, files)
             (roots if r.is_root() else modules_only).append(r)
         for f in sorted(base.rglob("*")):
             rel = f.relative_to(base).parts
-            if any(x in SKIP_DIRS for x in rel) or not f.is_file():
+            if any(x in SKIP_DIRS for x in rel) or not f.is_file() or f in seen_files:
                 continue
-            if f.suffix in (".tfstate", ".tfvars") or f.name.endswith(".tfstate.backup"):
-                secrets.append((f, 0, f"{f.suffix} file (may hold secrets; shouldn't be committed)"))
+            seen_files.add(f)
+            if f.suffix in (".tfstate", ".tfvars") or f.name.endswith((".tfstate.backup", ".tfvars.json")):
+                secrets.append((f, 0, f"{'.tfvars.json' if f.name.endswith('.tfvars.json') else f.suffix} file (may hold secrets; shouldn't be committed)"))
             elif f.suffix == ".tf":
                 text = read(f)
                 for rx, kind in SECRET_PATTERNS:
                     for m in rx.finditer(text):
                         secrets.append((f, text.count("\n", 0, m.start()) + 1, kind))
 
+    if not roots:
+        print("No Terraform roots found: a root is a folder with a provider, cloud or backend block."
+              + (f" Module folders seen: {', '.join(m.label for m in modules_only)}" if modules_only else ""), file=sys.stderr)
+        return 1
     all_objects, all_refs, all_unresolved, all_creds = [], [], [], []
     print(f"== Roots ({len(roots)})")
     for r in roots:
@@ -346,14 +396,16 @@ def main():
     print("\n== DUPLICATE (defined in more than one place)")
     groups = defaultdict(list)
     for r, o in all_objects:
-        if o[0] != "env var":
-            groups[(o[0], o[1])].append((r, o))
+        # A name that isn't a literal (None, or ?expression) can't be compared, so it's never a duplicate.
+        if o[0] != "env var" and isinstance(o[1], str) and "?" not in o[1]:
+            groups[(o[0], likely(o[1]))].append((r, o))
     dupes = 0
     for (kind, key), items in sorted(groups.items(), key=lambda kv: (kv[0][0], str(kv[0][1]))):
         clash = [(r, o) for i, (r, o) in enumerate(items) for r2, o2 in items[:i] + items[i + 1:] if same_ns(o[2], o2[2])]
         if len({id(o) for _, o in clash}) > 1:
             dupes += 1
-            exact = len({likely(o[2]) for _, o in items}) == 1 and not any(str(o[2]).startswith(("?", "~")) or o[2] == UNSET for _, o in items)
+            exact = len({likely(o[2]) for _, o in items}) == 1 and not any(
+                str(o[2]).startswith(("?", "~")) or o[2] == UNSET or str(o[1]).startswith("~") for _, o in items)
             print(f"{'DUPLICATE' if exact else 'POSSIBLE DUPLICATE'}: {kind} {key}")
             for r, o in items:
                 print(f"   {r.label}: ns={o[2] or '-'}  {o[3]}  [{o[4].name}:{o[5]}]")
@@ -361,10 +413,10 @@ def main():
         print("none found")
 
     print("\n== NO DEFINITION in the paths given (in another repo, or missing)")
-    mounts = [(o[1], o[2]) for _, o in all_objects if o[0] == "mount"]
+    mounts = [(likely(o[1]), o[2]) for _, o in all_objects if o[0] == "mount"]
     missing = 0
     for r, (kind, key, ns, detail, f, line) in all_refs:
-        if key and not key.startswith("?") and not any(m == key and same_ns(mns, ns) for m, mns in mounts):
+        if key and not key.startswith("?") and not any(m == likely(key) and same_ns(mns, ns) for m, mns in mounts):
             missing += 1
             print(f"{kind} {key} (ns={ns}) used by {detail} in {r.label} [{f.name}:{line}]")
     if not missing:

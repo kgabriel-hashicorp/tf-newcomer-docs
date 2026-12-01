@@ -6,6 +6,8 @@ Send everything in one message. Give each question a suggested default, so the a
 
 If step 2 found exposed secrets (credentials in `.tf` defaults, committed state or `.tfvars`), open the message with that warning. Name the file and what kind of secret it holds, never the value, and suggest revoking and moving it.
 
+If the examples hard-code real identifiers that aren't secrets (an account ID, an organization name, subnet or VPC IDs), say so in one line, and that the doc will use placeholders. It isn't a question.
+
 ## Check every run
 
 Go through these every time, but ask only the ones that pass the test above. Reader and existing docs are nearly always worth asking. Authentication and the success signal usually aren't: the code and the examples show them.

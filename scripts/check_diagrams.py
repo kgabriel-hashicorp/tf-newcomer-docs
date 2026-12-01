@@ -157,7 +157,9 @@ def check_model(r, where, model, palette):
     if model.get("background", "").upper() not in palette | {"#FFFFFF"}:
         r.warn(where, "set mxGraphModel background to the bg token so the exported SVG reads on dark themes")
     cells = model.findall("./root/mxCell")
-    ids = [c.get("id") for c in cells]
+    if any(c.get("id") is None for c in cells):
+        r.error(where, f"{sum(c.get('id') is None for c in cells)} cell(s) have no id")
+    ids = [c.get("id") for c in cells if c.get("id") is not None]
     seen, dupes = set(), set()
     for i in ids:
         (dupes if i in seen else seen).add(i)
@@ -208,7 +210,7 @@ def check_model(r, where, model, palette):
             continue
         if c.find("mxGeometry") is None:
             r.error(cw, "vertex has no mxGeometry")
-        if "ellipse" in st and label.isdigit():
+        if "ellipse" in st and re.fullmatch(r"[0-9]+", label):
             badges.append((int(label), cid))
             continue
         if st.get("tfnd") == "list":
@@ -279,9 +281,9 @@ def check_model(r, where, model, palette):
 
 # ---------------------------------------------------------------- Mermaid
 
-MERMAID_BLOCK = re.compile(r"^```mermaid[ \t]*\n(.*?)^```", re.S | re.M)
-SEQ_MSG = re.compile(r"^\s*[\w ]+?\s*(-->>|->>|--\)|-\)|--x|-x|-->|->)\s*[+-]?[\w ]+?\s*:\s*(.*)$")
-SEQ_PARTICIPANT = re.compile(r"^\s*(participant|actor)\s+(\S+)(?:\s+as\s+(.*))?$")
+MERMAID_BLOCK = re.compile(r"^([ \t]*)(```+|~~~+)mermaid[ \t]*\n(.*?)^[ \t]*\2[ \t]*$", re.S | re.M)
+SEQ_MSG = re.compile(r"^\s*([\w .-]*?\w)\s*(-->>|->>|--\)|-\)|--x|-x|-->|->)\s*[+-]?([\w .-]*?\w)\s*:\s*(.*)$")
+SEQ_PARTICIPANT = re.compile(r"^\s*(participant|actor)\s+(.+?)(?:\s+as\s+(.*))?$")
 SEQ_BLOCK = re.compile(r"^\s*(alt|opt|loop|par|critical|break)\b")
 FLOW_NODE = re.compile(r'\b([A-Za-z][\w-]*)\s*(\(\[|\[\[|\[\(|\(\(|\[|\(|\{\{|\{|>)\s*"?([^"\]\)\}]*)"?\s*(?:\]\)|\]\]|\)\]|\)\)|\]|\)|\}\}|\})')
 FLOW_EDGE_LABEL = re.compile(r'--\s*"([^"]+)"\s*-->|-\.\s*"([^"]+)"\s*\.->|\|([^|]+)\|')
@@ -307,8 +309,8 @@ def check_sequence(r, where, lines):
         s = ln.strip()
         m = SEQ_PARTICIPANT.match(s)
         if m:
-            participants.add(m.group(2))
-            check_label(r, where, (m.group(3) or "").strip(), MAX_LABEL_WORDS, MAX_LABEL_CHARS)
+            participants.add(m.group(2).strip())
+            check_label(r, where, (m.group(3) or m.group(2)).strip(), MAX_LABEL_WORDS, MAX_LABEL_CHARS)
             continue
         if SEQ_BLOCK.match(s):
             blocks += 1
@@ -321,8 +323,9 @@ def check_sequence(r, where, lines):
         m = SEQ_MSG.match(s)
         if m:
             messages += 1
-            check_label(r, where, m.group(2).strip(), MAX_LABEL_WORDS, MAX_LABEL_CHARS)
-    if "autonumber" not in {ln.strip() for ln in lines}:
+            participants.update((m.group(1).strip(), m.group(3).strip()))  # undeclared participants count too
+            check_label(r, where, m.group(4).strip(), MAX_LABEL_WORDS, MAX_LABEL_CHARS)
+    if not any(ln.split()[:1] == ["autonumber"] for ln in lines):
         r.warn(where, "sequenceDiagram without autonumber; numbers must match the doc's step list")
     if len(participants) > SEQ_MAX_PARTICIPANTS:
         r.warn(where, f"{len(participants)} participants (budget {SEQ_MAX_PARTICIPANTS})")
@@ -379,11 +382,13 @@ def check_markdown(r, path, mmdc, drawio_badges):
     for i, m in enumerate(MERMAID_BLOCK.finditer(text), 1):
         line = text[: m.start()].count("\n") + 1
         where = f"{path}:{line} mermaid#{i}"
-        n = check_mermaid(r, where, m.group(1))
+        # A fence nested in a list item is indented: drop that indent from every line.
+        src = "\n".join(ln[len(m.group(1)):] if ln.startswith(m.group(1)) else ln for ln in m.group(3).splitlines()) + "\n"
+        n = check_mermaid(r, where, src)
         if n is not None:
             seq_counts.append((where, n))
         if mmdc:
-            render_with_mmdc(r, where, m.group(1), mmdc)
+            render_with_mmdc(r, where, src, mmdc)
     # Cross-check: a sequence's message count should match the badges of the figure the doc embeds.
     linked = re.findall(r"\(([^)\s]+?\.drawio)(?:\.svg)?\)", text)
     for ref in linked:
@@ -423,6 +428,8 @@ def main():
             files += sorted(p.rglob("*.drawio")) + sorted(p.rglob("*.drawio.svg")) + sorted(p.rglob("*.md"))
         elif p.exists():
             files.append(p)
+            if not (p.suffix in (".drawio", ".md") or p.name.endswith(".drawio.svg")):
+                r.warn(str(p), "not checked: only .drawio, .drawio.svg and .md files are")
         else:
             r.error(str(p), "path does not exist")
 

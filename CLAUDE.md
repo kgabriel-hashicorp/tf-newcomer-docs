@@ -29,11 +29,15 @@ tf-newcomer-docs/
   interview-questions.md
   checklist.md
   CONTEXT.example.md     (optional domain/client info; skill never assumes it exists)
+  README.md              (what the skill is and how to install it)
+  TESTING.md             (test subjects, runs and findings)
   scripts/
     check_diagrams.py    (stdlib-only validator for .drawio files and Mermaid blocks)
     module_inventory.py  (module inventory through terraform-docs)
     workflow_inventory.py (workflow inventory across roots and repos)
   examples/
+    module-io.drawio     (worked module figure, small)
+    module-io-large.drawio (worked module figure: grouped inputs, +N more, several resources)
     tfc-vault-aws.drawio (worked figure; also the checker's known-good fixture)
     tfc-vault-aws.md     (matching step list + Mermaid sequence)
     overview-setup-run.drawio (overview: setup row by owner + badged run row)
