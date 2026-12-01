@@ -46,6 +46,8 @@ Use a `sequenceDiagram` with `autonumber`. Its numbers must match the doc's step
 - Use at most one `alt`, `opt` or `loop` block (for example, an `alt` for "token rejected"), and never nest blocks.
 - Label messages with the action, not a sentence: `JWT login`, `issue creds`.
 - When the doc has setup steps before the runtime steps, draw only the runtime steps in the sequence. Setup goes in the doc's "Set it up" section.
+- A step a person does by hand is a message from the tool they use (`Terraform CLI ->> Certificate portal: Submit CSR`), and the doc's step says "You". Add a `You` participant only when there's room and the person acts without a tool.
+- To stay within 5 participants, merge in this order: accounts of the same cloud into one participant, then the person into the tool they run. Never drop a system that receives a message, and record each merge in the fidelity ledger. `examples/hub-two-applies.md` shows both merges.
 
 ```mermaid
 sequenceDiagram

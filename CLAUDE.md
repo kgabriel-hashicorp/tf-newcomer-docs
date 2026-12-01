@@ -37,6 +37,8 @@ tf-newcomer-docs/
     tfc-vault-aws.drawio (worked figure; also the checker's known-good fixture)
     tfc-vault-aws.md     (matching step list + Mermaid sequence)
     overview-setup-run.drawio (overview: setup row by owner + badged run row)
+    hub-two-applies.drawio (workflow figure: a hub with many connectors, rows in step order)
+    hub-two-applies.md   (matching step list + Mermaid sequence, with manual steps)
   tests/
     test_module_inventory.py (regression test for scripts/module_inventory.py)
     fixture-module/      (small module the test reads, with an injecting .terraform-docs.yml and an example)

@@ -1,6 +1,6 @@
 # draw.io patterns
 
-The `.drawio` file is the editable architecture view. Write it as uncompressed XML, which keeps it diffable and checkable. Token names refer to `style-tokens.md`. Two worked files show the figure types: `examples/module-io.drawio` (module figure) and `examples/tfc-vault-aws.drawio` (workflow figure). Read the matching one before laying out a new figure.
+The `.drawio` file is the editable architecture view. Write it as uncompressed XML, which keeps it diffable and checkable. Token names refer to `style-tokens.md`. Worked files show the figure types: `examples/module-io.drawio` (module figure), `examples/tfc-vault-aws.drawio` (workflow figure), `examples/hub-two-applies.drawio` (workflow figure with a hub and manual steps) and `examples/overview-setup-run.drawio` (overview figure). Read the matching one before laying out a new figure.
 
 ## Before writing XML
 
@@ -76,6 +76,18 @@ A module's figure answers "what do I pass in, what does it create, and what do I
 - No legend. Each box's title says what it is, including the dashed `No effect yet` box.
 - The `tfnd=list` style key marks list boxes. The checker allows multi-line lists there, but checks each line's length.
 
+## Workflow figure
+
+A workflow's figure answers "which system does each step happen in, and who talks to whom?" It has one column per system or owner, each with a header, and a numbered badge for every step. Canvas 1600 px wide.
+
+- **Columns** run left to right in the order the systems first act: the one that starts the flow on the left. Inside a column, a container is an account, a namespace or a network.
+- **Each component sits in the system that runs it.** A managed service's control plane goes in the vendor's account, even when you reach it from your own network. Connect to the thing the step talks to (the cluster API, a secrets engine), not to a box that stands for the whole product.
+- **Rows follow the steps.** Put the target of the earliest steps in the top row and the latest in the bottom row, so the badges read downwards and left to right. Put a request's target level with its source where you can, so the connector runs straight. When two orders compete, keep connectors from crossing first and badge order second, and say so in the fidelity ledger.
+- **A hub keeps its size.** When one component (a CLI, a workspace run) talks to many others, use all four of its sides and spread the exit points along each side, at least 24 px apart. A 160 × 60 box takes up to four connectors on its top or bottom and two on its left or right. Give each bent connector one waypoint, and turn the outer connector last so two bent connectors from the same side don't cross. Never stretch the component to fit more exits. If it still needs more than about 8 connectors, split the figure by phase.
+- **People.** A step done by hand starts from the component the person uses (the CLI, a browser portal). Add a separate "You" box only when the person, not a tool, is what the reader must picture.
+- **Unnumbered connectors** are allowed for a standing relationship that isn't a step (state storage, a DNS alias). Keep them to two or three.
+- `examples/hub-two-applies.drawio` shows all of this: a hub with 7 connectors, rows in step order, two manual steps and a vendor-hosted API.
+
 ## Overview figure (setup + every run)
 
 Use it when the workflow's pieces are created by different repos or workspaces, or when the author wants the whole picture in one figure. It answers two questions at once: who sets each piece up, and what happens on every run. `examples/overview-setup-run.drawio` is the worked file.
@@ -110,6 +122,7 @@ Badges carry the doc's step numbers, from 1 to N with no gaps and no extras.
 - **A step that is a message** gets a top-level badge (`parent="1"`) just above its connector. A request's badge goes near the connector's start. Its response's badge goes near the other end of the same connector. One connector carries at most two badges.
 - Keep badge centres at least 40 px apart, so each badge clearly belongs to one connector or component. A component's own badge and the badge on a connector leaving its top-right corner are the usual clash. `check_diagrams.py` warns on any pair closer than that.
 - Top-level badges don't follow when components move. After moving anything, check the badges.
+- Put a badge beside its own line, clear of the connector's label and not halfway between two parallel lines. On a bent connector, the first straight run after the bend is usually the clearest place.
 
 ## Export for GitHub
 
@@ -118,6 +131,8 @@ GitHub doesn't render `.drawio` files. When the draw.io desktop CLI is installed
 ```shell
 drawio --export --format svg --embed-diagram --border 10 --output docs/diagrams/<stem>.drawio.svg docs/diagrams/<stem>.drawio
 ```
+
+Before the final export, export a PNG to a temporary folder (`--format png`, without `--embed-diagram`) and look at it. The checker can't see a connector crossing another, a label that overflows its box or a badge sitting on a label.
 
 The `.drawio.svg` file both renders on GitHub and reopens in draw.io, so delete the `.drawio` once the export succeeds. Embed the SVG in the doc with `![<Figure title>](diagrams/<stem>.drawio.svg)`. `check_diagrams.py` reads the diagram embedded in a `.drawio.svg`, so rerun it on the exported file. If the CLI isn't installed, keep the `.drawio`, link to it, and say in the delivery note that the export was skipped.
 

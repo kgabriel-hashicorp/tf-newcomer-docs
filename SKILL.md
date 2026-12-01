@@ -26,6 +26,7 @@ The reader is a **newcomer**. By default that means someone who knows Terraform 
 | `scripts/check_diagrams.py` | Step 7. Validates `.drawio` and `.drawio.svg` files and Mermaid blocks |
 | `examples/module-io.drawio`, `examples/module-io-large.drawio` | Before laying out a module figure. The large one shows grouped inputs, `+N more` and several resources |
 | `examples/tfc-vault-aws.*` | Before laying out a workflow figure. Shows a step list, Mermaid sequence and draw.io badges that agree |
+| `examples/hub-two-applies.*` | Before laying out a workflow figure where one component talks to many systems, or people do steps by hand |
 | `examples/overview-setup-run.drawio` | Before laying out an overview figure: who sets each piece up, above what happens on every run |
 
 Optional client context: if the target repo or the working directory has a `CONTEXT.md` (same shape as `CONTEXT.example.md`), read it and let it override names, audience and links. If there is none, carry on without one.
@@ -34,7 +35,7 @@ Optional client context: if the target repo or the working directory has a `CONT
 
 ### 1. Classify
 
-Decide whether the subject is a **module** (one `module` source with variables and outputs) or a **workflow** (several systems trust each other in order to get something done, e.g. TFC authenticates to Vault with a workload identity token, and Vault issues AWS credentials). If it is both, as with a module whose whole job is wiring up a workflow, use the workflow template and put the module's inputs and outputs in its Reference section.
+Decide whether the subject is a **module** (one `module` source with variables and outputs) or a **workflow** (several systems trust each other in order to get something done, e.g. TFC authenticates to Vault with a workload identity token, and Vault issues AWS credentials). If it is both, as with a module whose whole job is wiring up a workflow, use the workflow template and put the module's inputs and outputs in its Reference section. A module counts as "both" when using it means touching more than one system in order: its examples take more than one apply, or a manual step, or providers for several systems. Then run both inventory scripts in step 2.
 
 A workflow is often built by several Terraform roots, sometimes in several repos: one sets up the auth method, another the secrets engine, a third the cloud IAM. The subject is the workflow, not any one repo. Collect every **location** (a repo, or a root folder in one) that creates a piece of it. Take them from the author's request, and ask in step 3 for any piece you can't find.
 
@@ -53,7 +54,8 @@ python3 <skill-dir>/scripts/module_inventory.py <module-dir>
 From `terraform-docs` it takes the requirements and the **counts** of variables, outputs, resources and data sources. It adds each variable's sensitive and validation flags, each resource's `count`/`for_each`, and four checks `terraform-docs` doesn't do:
 
 - **Unused inputs**: variables that no resource, local or output references, ignoring the variable's own `validation`. List them, because callers will expect them to work.
-- **Copied modules**: signs that the module is a copy of a public module, such as an upstream `provider_meta` user agent. Ask the author whether it's modified and which version it came from.
+- **Copied modules**: signs that the module is a copy of a public module: an upstream `provider_meta` user agent, a copyright header in a `.tf` file, or its own `LICENSE` file. Also read any README next to a folder of shared modules for a "vendored from" note. Ask the author whether the copy is modified and which version it came from, unless the repo already says.
+- **Local modules it calls**: the counts cover the module's own resources, not those inside modules it calls by local path. Run the script on each one listed.
 - **Example callers**: each relative `source` in the module's examples, and in callers elsewhere in the repo, resolved to a path. `ok` points at the module, `other` at another module that exists (a sibling the example also calls), and `BROKEN` at a folder that is missing or has no `.tf` files. Report each `BROKEN` caller to the author, and don't link it from the doc.
 - **Exposed secrets**: credential-like literals and state or `.tfvars` files, by file and line. Warn the author in step 3, naming the file but not the value. Never copy a value into the doc.
 
@@ -69,19 +71,20 @@ For each root it lists its git remote, branch and path in the repo (with a brows
 
 - `DUPLICATE` and `POSSIBLE DUPLICATE`: the same object defined in two places. Each apply overwrites the other's settings.
 - `NO DEFINITION`: a name used but defined in none of the locations. Before calling it missing, search the whole of every repo for it (`grep -rn '<name>' <repo> --include='*.tf' | grep -v /.terraform/`), not just the folders you've read, and quote the command.
+- Objects created inside module calls: the script reads the resources written in each root, not those inside the modules a root calls. For each module call, read the module and add what it creates to the source map. Two roots that pass the same name or prefix to the same module (a role prefix, say) create the same object, which is a duplicate the script can't see.
 - `ROOT CREDENTIALS set by Terraform`: a mount whose resource or module call passes a static credential. If anyone also rotates that credential (`rotate-root`, or a manual key change), the next apply writes the old value back. Ask the credential-lifetime question about it.
 
-**Where Terraform runs.** If a root has a `cloud` block or a `remote` backend, check whether the flow needs the operator's own machine: `grep -nE 'file\(var\.|templatefile\(var\.|config_path|kubeconfig|local-exec' <root>/*.tf`, plus any provider that talks to a private endpoint. A remote run on HCP Terraform can't read files on that machine or reach a private network, so the flow is only correct where those exist. Put the "Where Terraform runs" question on the step 3 list.
+**Where Terraform runs.** If a root has a `cloud` block or a `remote` backend, check whether the flow needs the operator's own machine: `grep -nE 'file\(var\.|templatefile\(var\.|config_path|kubeconfig|local-exec' <root>/*.tf`, plus any provider that talks to a private endpoint. A remote run on HCP Terraform can't read files on that machine or reach a private network. An HCP Terraform agent can reach a private network, but still can't read the operator's files. Local execution can do both, but HCP Terraform then keeps only the state and doesn't supply workspace variables. So the flow is only correct in some of these. A root with no `cloud` block runs locally: note the local files it needs, and don't ask. The workspace's execution mode is a setting, not code, so it is always the author's answer: put the "Where Terraform runs" question on the step 3 list.
 
-For a workflow, also list every auth method, role, policy, secrets engine, mount path, workspace, variable set and environment variable the workflow depends on, along with the file that defines each one. Then, before writing, read the developer.hashicorp.com page for each system's part (for example HCP Terraform dynamic credentials, the Vault auth method and the secrets engine). Take from them who performs each step, the defaults, and what renews or expires, and use their wording where it's precise. Workflow details from memory tend to overclaim.
+For a workflow, also list every auth method, role, policy, secrets engine, mount path, workspace, variable set and environment variable the workflow depends on, along with the file that defines each one. Then, before writing, read the vendor's own page for each system's part: developer.hashicorp.com for HashiCorp products (for example HCP Terraform dynamic credentials, the Vault auth method and the secrets engine), and the vendor's official docs for the rest (docs.aws.amazon.com, docs.redhat.com and so on). Take from them who performs each step, the defaults, and what renews or expires, and use their wording where it's precise. Workflow details from memory tend to overclaim.
 
-Record where each fact came from (`file:line`). Every fact the doc states must trace back to the repo, to the author, or to developer.hashicorp.com. If you can't find a source, the fact goes on the open-questions list instead.
+Record where each fact came from (`file:line`). Every fact the doc states must trace back to the repo, to the author, or to the vendor's official docs (developer.hashicorp.com for HashiCorp products), cited by URL. If you can't find a source, the fact goes on the open-questions list instead.
 
 Done when every variable (used or unused), output and cross-system dependency is in the inventory with a source, or is on the open-questions list, and every `BROKEN` caller, copied-module sign, secret candidate, duplicate and missing definition is on the list for step 3. For a workflow, every piece is also in the source map.
 
 ### 3. Interview the author
 
-Open `interview-questions.md`. Ask only what the repo didn't answer and what would change the doc if you guessed wrong. Put all the questions in **one message**, each with a suggested default. Put any exposed-secret warning first. If the author says "use your judgement", take the defaults and list them in the delivery note.
+Open `interview-questions.md`. A question earns its place only if the repo, the existing docs and the vendor docs don't answer it, **and** a wrong guess would change the doc. Everything else is an **assumption**: don't ask it, and list it in the delivery note. Aim for 7 questions or fewer. Put all the questions in **one message**, each with a suggested default. Put any exposed-secret warning first. If the author says "use your judgement", take the defaults and list them in the delivery note.
 
 Done when every open question has an answer or a default the author accepted.
 
@@ -90,10 +93,13 @@ Done when every open question has an answer or a default the author accepted.
 Before writing any prose or diagrams, write the **step list**: the ordered actions or events that make up the story, each one line, in the repo's own names. This list is the single source of truth. The doc's numbered steps, the Mermaid `autonumber` sequence and the draw.io badges are all generated from it.
 
 - A workflow's steps are what the systems do (TFC run starts, TFC signs a workload identity token, Vault validates it, ...), followed by what the reader does to set it up.
+- **One event per step, in the order it happens.** If a step's sentence needs "then" or "after that" for something that follows a later step, that part belongs to the later step or to a step of its own. "Terraform asks for the cluster, waits, then adds the admin login" can't come before "the service builds the cluster".
+- Check the order against the code, not against intuition: `depends_on`, references between resources and modules, and `wait_for_*` settings say what really happens first. Something with no dependency on the steps around it goes where the reader first needs it, and the step says it could happen earlier.
+- A step a person does by hand (submit a request, log in) is a step like any other, named for who does it.
 - A module has a step list only if the reader is new to Terraform and gets a quickstart (authenticate, write `main.tf`, `init`, `plan`, `apply`, check the result). Otherwise skip this step for modules.
 - If there are more than about 10 steps, split into an overview plus one detail diagram per phase.
 
-Done when every step names a component that is in the inventory, and no component in the inventory is needed but missing from the steps.
+Done when every step names a component that is in the inventory, no component in the inventory is needed but missing from the steps, and no step describes something that happens after the step that follows it.
 
 ### 5. Write the doc
 
@@ -103,7 +109,13 @@ Generate the Inputs and Outputs tables with `module_inventory.py <module-dir> --
 
 Module outputs reach callers as `module.<name>.<output>`. `terraform output` shows only the root configuration's outputs, so don't tell readers to use it for module outputs.
 
-When existing docs are being merged, keep their structure and the wording the author chose, and change only what the inventory proves wrong or missing.
+When existing docs are being merged, the author's structure wins over the template. Keep their sections and the wording they chose, and change only what the inventory proves wrong or missing:
+
+- With several existing docs, merge into the one a newcomer reads first (a getting-started guide, else the README). Leave the others alone, apart from links to files you rename or remove.
+- Put the step list, the figure and the sequence in the author's own "how it works" or "flow" section, keeping their phase names as labels over groups of steps.
+- Keep the author's opening if it already says what the reader will have. Add the story sentence only if it doesn't.
+- When the module's Inputs and Outputs tables already live in a terraform-docs README, link to it. Don't generate a second copy.
+- Fix what the repo proves wrong, such as a link to an empty or missing file, a path that moved, or an example nobody mentions.
 
 When the workflow spans several repos, the doc lives in one place (the author's choice from step 3), and it carries the source map as its "Where each piece lives" section, with the setup order across repos. Link to other repos with full URLs, built from the inventory's `url:` lines (a root may be a folder inside a monorepo, so never guess the repo from the folder name). Relative paths break across repos. Offer the author a one-line "Part of: [workflow]" link for each other repo's README, rather than copying the workflow into it.
 
@@ -118,6 +130,10 @@ Write and check each figure as `<stem>.drawio`. Then, when the `drawio` CLI is a
 
 Every label in every diagram uses the exact names from the doc. Nothing appears in a diagram that the doc doesn't name.
 
+Draw each component inside the container of the system that really runs it, and connect to the thing the step talks to. A managed service's control plane belongs in the vendor's account, not yours, and `oc login` goes to the cluster API, not to "the cluster". Check placement against the vendor docs from step 2, because a figure that puts a component in the wrong account teaches the wrong architecture.
+
+Then **look at each figure**. Export a PNG preview to a temporary folder (`drawio --export --format png --border 10 --output <tmp>/<stem>.png <stem>.drawio`) and view it. Fix any connector that crosses another or runs through a box or label, any badge that sits on a label or between two lines, and any label that overflows its box. The checker can't see these.
+
 ### 7. Check
 
 1. Run the diagram checker:
@@ -126,8 +142,8 @@ Every label in every diagram uses the exact names from the doc. Nothing appears 
    python3 <skill-dir>/scripts/check_diagrams.py <output-dir>
    ```
 
-   Fix every `ERROR`, and fix or justify every `WARN`. When merging into existing docs, pass only the files you wrote or changed (the doc and its figures), not the whole folder. Leave existing figures, and the author's existing Mermaid blocks inside the doc you changed, as they are. Fix warnings only in what you wrote, and list the rest in the delivery note as kept.
-2. If `terraform` is installed, check every HCL block in the doc. Copy each block into an empty folder, add a `terraform`/`required_providers` block if it has none, and point any relative `source` at the module. Then run `terraform init -backend=false`, `terraform validate` and `terraform fmt -check`. Each must pass.
+   Fix every `ERROR`, and fix or justify every `WARN`. When merging into existing docs, pass only the files you wrote or changed (the doc and its figures), not the whole folder. Leave existing figures, and the author's existing Mermaid blocks inside the doc you changed, as they are. The checker takes whole files, so it will also report the author's blocks in a doc you changed: fix warnings only in what you wrote, and list the rest in the delivery note as kept.
+2. If `terraform` is installed, check every HCL block in the doc. Copy each block into an empty folder, add a `terraform`/`required_providers` block if it has none, and point any relative `source` at the module. Then run `terraform init -backend=false`, `terraform validate` and `terraform fmt -check`. Each must pass. In a merge, this applies to the blocks you wrote. An existing block that is an illustration (it contains `...`, or shows one argument of a larger call) is left as it is and listed in the delivery note as not validated.
 
    `validate` doesn't evaluate `precondition`, `postcondition` or `check` blocks. If the module has any (`grep -nE 'precondition|postcondition|check "' <module-dir>/*.tf`), also plan each block that calls the module. In the same folder, add a `.tftest.hcl` file with a `mock_provider` for each provider, an `override_data` for each data source the module reads, and one `run` block with `command = plan`. `terraform test` fails on a failed `check` assertion, not just warns, so also add an `override_data` for each data source inside a `check` block, with values that satisfy it. Then run `terraform test`. It must pass. Delete the folder afterwards.
 
@@ -141,9 +157,10 @@ Done when the checker exits 0, every HCL block validates (or Terraform isn't ins
 Reply with:
 - the paths of every file written
 - for workflows, the step-to-badge mapping in one line
-- a **fidelity ledger**: what was merged, simplified or left out of the diagrams, and why
-- the defaults you chose that the author didn't confirm
-- facts you couldn't source, if any are left
+- a **fidelity ledger**: what was merged, simplified or left out of the diagrams, and why. When a figure replaces existing ones, also list each retired figure or page and what now covers it
+- the defaults you chose that the author didn't confirm, and the assumptions you made instead of asking
+- facts that rest only on the author's answer (a workspace setting, an owner), and facts you couldn't source, if any are left
+- in a merge: the checker warnings and unvalidated HCL in the author's own blocks, as kept
 - any exposed secrets you found, again
 
 If the author later edits the `.drawio` file by hand, that file becomes the source of truth. Ask before regenerating over it.

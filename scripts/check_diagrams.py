@@ -283,7 +283,7 @@ MERMAID_BLOCK = re.compile(r"^```mermaid[ \t]*\n(.*?)^```", re.S | re.M)
 SEQ_MSG = re.compile(r"^\s*[\w ]+?\s*(-->>|->>|--\)|-\)|--x|-x|-->|->)\s*[+-]?[\w ]+?\s*:\s*(.*)$")
 SEQ_PARTICIPANT = re.compile(r"^\s*(participant|actor)\s+(\S+)(?:\s+as\s+(.*))?$")
 SEQ_BLOCK = re.compile(r"^\s*(alt|opt|loop|par|critical|break)\b")
-FLOW_NODE = re.compile(r'\b([A-Za-z][\w-]*)\s*(\[\[|\[\(|\(\(|\[|\(|\{\{|\{|>)\s*"?([^"\]\)\}]*)"?\s*(?:\]\]|\)\]|\)\)|\]|\)|\}\}|\})')
+FLOW_NODE = re.compile(r'\b([A-Za-z][\w-]*)\s*(\(\[|\[\[|\[\(|\(\(|\[|\(|\{\{|\{|>)\s*"?([^"\]\)\}]*)"?\s*(?:\]\)|\]\]|\)\]|\)\)|\]|\)|\}\}|\})')
 FLOW_EDGE_LABEL = re.compile(r'--\s*"([^"]+)"\s*-->|-\.\s*"([^"]+)"\s*\.->|\|([^|]+)\|')
 FLOW_COMPACT = re.compile(r'[\w\]\)\}]\s?--[A-Za-z][^>\n]*-->')
 

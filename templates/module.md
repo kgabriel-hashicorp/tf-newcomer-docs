@@ -34,7 +34,7 @@ To change the diagram, open [`diagrams/{{module-name}}.drawio.svg`](diagrams/{{m
 module "{{local_name}}" {
   source = "{{source string the repo's own callers use}}"
 
-  {{only the inputs a first caller sets, with realistic values from the example caller}}
+  {{only the inputs a first caller sets, with realistic values from the example caller; replace any real account ID, org name, subnet or VPC ID with a <placeholder>}}
 }
 ```
 
