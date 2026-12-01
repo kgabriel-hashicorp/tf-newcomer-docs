@@ -20,6 +20,7 @@ tf-newcomer-docs/
   .claude-plugin/        (plugin.json and marketplace.json: installs the repo as a one-skill plugin)
   LICENSE                (MPL-2.0)
   .gitattributes         (export-ignore: what `git archive` leaves out of the claude.ai zip)
+  docs/images/           (example figures exported for the repo README; not part of the skill)
   SKILL.md               (frontmatter name: tf-newcomer-docs)
   templates/
     module.md
