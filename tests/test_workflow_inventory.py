@@ -3,8 +3,10 @@
 The fixture is two repos: repo-a sets up a Vault namespace, JWT auth and the AWS secrets engine
 with an s3-reader role; repo-b defines s3-reader again, plus a role on a mount nobody defines.
 """
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -48,6 +50,32 @@ class WorkflowInventoryTest(unittest.TestCase):
     def test_module_folders_and_examples_skipped(self):
         self.assertIn("Module folders, not inventoried (1)", self.out)
         self.assertNotIn("examples/basic", self.out)
+
+    def test_root_credentials_set_by_terraform(self):
+        creds = self.section("ROOT CREDENTIALS")
+        self.assertIn("mount aws (ns=admin/team) by vault_aws_secret_backend.aws in ", creds)
+        self.assertIn("repo-a/secrets: sets access_key, secret_key  [main.tf:", creds)
+        self.assertEqual(len(creds.strip().splitlines()), 2)  # heading tail + one mount
+
+    def test_not_in_git_repo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            shutil.copytree(FIX / "repo-a", Path(tmp) / "repo-a")
+            out = subprocess.run([sys.executable, str(SCRIPT), str(Path(tmp) / "repo-a")],
+                                 capture_output=True, text=True, check=True).stdout
+        self.assertIn("repo: not in a git repo", out)
+
+    def test_repo_remote_and_browse_url(self):
+        """A root in a monorepo folder gets its remote, path in the repo and a GitHub browse URL."""
+        with tempfile.TemporaryDirectory() as tmp:
+            mono = Path(tmp) / "modules-repo"
+            shutil.copytree(FIX / "repo-b", mono / "aws-creds")
+            git = ["git", "-C", str(mono)]
+            subprocess.run(git + ["init", "-q", "-b", "main"], check=True)
+            subprocess.run(git + ["remote", "add", "origin", "git@github.com:example-org/modules-repo.git"], check=True)
+            out = subprocess.run([sys.executable, str(SCRIPT), str(mono / "aws-creds")],
+                                 capture_output=True, text=True, check=True).stdout
+        self.assertIn("repo: git@github.com:example-org/modules-repo.git  branch: main  path: aws-creds/iam", out)
+        self.assertIn("url: https://github.com/example-org/modules-repo/tree/main/aws-creds/iam", out)
 
     def test_no_secrets(self):
         self.assertEqual(self.section("Exposed secrets").strip().splitlines()[-1], "none found")

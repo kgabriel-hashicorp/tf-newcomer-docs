@@ -17,7 +17,8 @@ Run `scripts/check_diagrams.py` first, then go through every item below. An item
 - [ ] If the module has `precondition`, `postcondition` or `check` blocks, every block that calls it also passed a mocked `terraform test` plan.
 - [ ] Workflow across several roots or repos: every piece is in the source map with its repo, root and workspace, and `workflow_inventory.py` ran over every location.
 - [ ] Every `DUPLICATE`, `POSSIBLE DUPLICATE` and `NO DEFINITION` was reported to the author. Nothing was called missing without a search of the whole repo, quoted in the report.
-- [ ] Links to other repos are full URLs, not relative paths.
+- [ ] Links to other repos are full URLs taken from the inventory's `url:` lines, not relative paths or URLs guessed from folder names.
+- [ ] Every mount under `ROOT CREDENTIALS set by Terraform` was raised in the credential-lifetime question.
 - [ ] Workflow: each system's behaviour (who logs in, token claims, defaults, renewal) matches its developer.hashicorp.com page, and the doc doesn't claim more than the page says.
 
 ## Reader path

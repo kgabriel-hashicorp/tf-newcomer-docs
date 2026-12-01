@@ -26,9 +26,9 @@ If step 2 found exposed secrets (credentials in `.tf` defaults, committed state 
 - **Locations** (only if the inventory found names with no definition, or the author named fewer repos than there are systems). Which repos and folders create the rest? Name each missing piece, and the search you ran for it.
 - **Duplicates** (only if the inventory reported any). Which definition is the real one? Default: describe the one in the repo that owns that system, and tell the author to remove the other.
 
-- **Systems in play** and who owns each one. For example: the platform team owns Vault, the app team owns the workspace.
+- **Systems in play** and who owns each one (this fills the "Applied by" column of "Where each piece lives"; with no answer, the column is dropped). For example: the platform team owns Vault, the app team owns the workspace.
 - **Trust direction.** Which system proves its identity to which, and with what (a JWT/OIDC workload identity token, AppRole, a static token)? What claims are bound (organization, project, workspace, run phase)?
-- **Credential lifetime.** Static or dynamic? What are the TTLs? Are plan and apply given different roles?
+- **Credential lifetime.** Static or dynamic? What are the TTLs? Are plan and apply given different roles? For each mount under `ROOT CREDENTIALS set by Terraform`: does anyone rotate that credential outside Terraform? Default: no, Terraform owns it.
 - **Setup order.** Which parts are one-time admin setup, and which does each new workspace or team repeat?
 - **Namespaces and paths.** Are there Vault namespaces, non-default auth or secrets mount paths, or a TFC project scoping?
 - **What the reader may change.** Which parts are the reader's to configure, and which belong to another team?
