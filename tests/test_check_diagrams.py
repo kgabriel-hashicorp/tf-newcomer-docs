@@ -65,6 +65,26 @@ class LabelRulesTest(unittest.TestCase):
         self.assertIn("2 cell(s) have no id", p.stdout)
         self.assertNotIn("Traceback", p.stderr)
 
+    def run_drawio(self, xml):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "f.drawio").write_text(xml)
+            return subprocess.run([sys.executable, str(SCRIPT), tmp], capture_output=True, text=True, timeout=30)
+
+    def test_decompression_bomb_is_refused(self):
+        """200 MB of zeros compresses to about 200 KB; the checker must stop at its limit, not inflate it."""
+        import base64, zlib
+        c = zlib.compressobj(9, zlib.DEFLATED, -15)
+        data = c.compress(b"0" * (200 * 1024 * 1024)) + c.flush()
+        p = self.run_drawio('<mxfile><diagram id="d" name="d">' + base64.b64encode(data).decode() + "</diagram></mxfile>")
+        self.assertIn("inflates to more than 20 MB", p.stdout)
+        self.assertEqual(p.returncode, 1)
+
+    def test_entity_declarations_are_refused(self):
+        p = self.run_drawio('<?xml version="1.0"?><!DOCTYPE m [<!ENTITY x SYSTEM "file:///etc/hosts">]>'
+                            '<mxfile><diagram id="d" name="&x;"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/></root></mxGraphModel></diagram></mxfile>')
+        self.assertIn("entity declarations are not allowed", p.stdout)
+        self.assertEqual(p.returncode, 1)
+
     def test_examples_are_clean(self):
         """The examples folder is the checker's known-good fixture."""
         p = subprocess.run([sys.executable, str(SCRIPT), str(HERE.parent / "examples"), str(HERE.parent / "diagrams")],

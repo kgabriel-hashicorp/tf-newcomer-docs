@@ -34,6 +34,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 SECRET_PATTERNS = [
@@ -52,6 +53,38 @@ SECRET_PATTERNS = [
     (re.compile(r'^variable\s+"(?:[^"]*_)?(?:password|passwd|secret|token|api_key|access_key|secret_key|private_key)(?:_pem)?"\s*\{(?:(?!^\})[\s\S])*?^\s*default\s*=\s*"[^"$\s]{4,}"', re.M | re.I),
      "literal default on a credential-named variable"),
 ]
+# Values that are credentials wherever they appear. Anything matching is replaced before it is
+# printed, so a secret in a default, an expression or a git remote can't reach the report or the doc.
+REDACT = re.compile(
+    r"\bhv[sb]\.[A-Za-z0-9_-]{20,}"                       # Vault tokens
+    r"|\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"                     # AWS access key IDs
+    r"|\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}|\bgithub_pat_[A-Za-z0-9_]{30,}"
+    r"|\bglpat-[A-Za-z0-9_-]{20,}|\bxox[abprs]-[A-Za-z0-9-]{10,}"
+    r"|\b[A-Za-z0-9]{14}\.atlasv1\.[A-Za-z0-9]{60,}"      # HCP Terraform tokens
+    r"|-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)"
+    r"|(?<=://)[^@/\s:]+:[^@/\s]+(?=@)")                  # user:password in a URL
+CRED_NAME = re.compile(r"(?:^|_)(?:password|passwd|secret|token|api_key|access_key|secret_key|private_key)(?:_pem)?$", re.I)
+HIDDEN = "<hidden>"
+MAX_FILE_BYTES = 5 * 1024 * 1024
+
+
+def redact(text):
+    return REDACT.sub(HIDDEN, text)
+
+
+class Redactor:
+    """Wraps a stream so every line written goes through redact()."""
+
+    def __init__(self, stream):
+        self.stream = stream
+
+    def write(self, text):
+        return self.stream.write(redact(text))
+
+    def __getattr__(self, name):
+        return getattr(self.stream, name)
+
+
 UPSTREAM_HINTS = [
     (re.compile(r'provider_meta\s+"[^"]+"\s*\{[^}]*user_agent[^}]*"([^"]+)"', re.S), "provider_meta user agent"),
     (re.compile(r"terraform-aws-modules|terraform-google-modules|Azure/terraform-azurerm|cloudposse"), "upstream name"),
@@ -60,23 +93,37 @@ UPSTREAM_HINTS = [
 
 
 def read(p):
+    """A file's text, or "" when it can't be read, isn't UTF-8, or is too large to be hand-written code."""
     try:
+        if Path(p).stat().st_size > MAX_FILE_BYTES:
+            return ""
         return Path(p).read_text(encoding="utf-8")
     except (UnicodeDecodeError, OSError):
         return ""
 
 
 def terraform_docs(mod):
-    # --output-file= keeps terraform-docs on stdout. Without it, a module's .terraform-docs.yml with
-    # output.file and mode: inject makes terraform-docs rewrite the module's README instead.
-    # --show all overrides a config that hides sections (often modules), so nothing is missed.
+    # The module's own .terraform-docs.yml is never read: terraform-docs gets a neutral config
+    # instead. That config is the module author's, and it can make terraform-docs rewrite the
+    # README (output.file with mode: inject), hide sections, recurse into submodules, read other
+    # files into the header, or call a formatter plugin. None of that belongs in a read-only inventory.
     exe = shutil.which("terraform-docs")
     if not exe:
         sys.exit("terraform-docs is required: brew install terraform-docs (or see https://terraform-docs.io)")
-    p = subprocess.run([exe, "json", "--sort=false", "--output-file=", "--recursive=false", "--show", "all", str(mod)], capture_output=True, text=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        cfg = Path(tmp) / "neutral-terraform-docs.yml"
+        cfg.write_text('formatter: "json"\n')
+        try:
+            p = subprocess.run([exe, "json", "--sort=false", "--show", "all", "--config", str(cfg), str(mod)],
+                               capture_output=True, text=True, timeout=120)
+        except subprocess.TimeoutExpired:
+            sys.exit("terraform-docs timed out after 120 seconds")
     if p.returncode != 0:
-        sys.exit(f"terraform-docs failed: {p.stderr.strip()}")
-    return json.loads(p.stdout)
+        sys.exit(f"terraform-docs failed: {redact(p.stderr.strip())}")
+    try:
+        return json.loads(p.stdout)
+    except json.JSONDecodeError:
+        sys.exit("terraform-docs printed something other than JSON: " + redact(p.stdout[:200]))
 
 
 HEREDOC = re.compile(r"<<-?\s*([A-Za-z_]\w*)\s*$")
@@ -137,12 +184,15 @@ def short_type(t):
     return t
 
 
-def fmt_default(inp):
+def fmt_default(inp, hide=False):
+    """hide: the variable is sensitive or named for a credential, so its default is never shown."""
     if inp["required"]:
         return "n/a"
     d = inp["default"]
     if d is None:
         return "`null`"
+    if hide and d not in ("", [], {}):
+        return "(hidden: sensitive)"
     if isinstance(d, bool):
         return f"`{str(d).lower()}`"
     if isinstance(d, str):
@@ -224,6 +274,9 @@ def main():
     def sensitive(b):
         return re.search(r"^\s{2}sensitive\s*=\s*true", b, re.M) is not None
 
+    def hide(i):
+        return sensitive(var_block(i["name"])) or CRED_NAME.search(i["name"]) is not None
+
     unused = []
     for i in inputs:
         b = var_block(i["name"])
@@ -234,7 +287,7 @@ def main():
         print("## Inputs\n\n| Name | Description | Type | Default | Required |\n| --- | --- | --- | --- | --- |")
         for i in inputs:
             notes = (" Sensitive." if sensitive(var_block(i["name"])) else "") + (" Not used yet." if i["name"] in unused else "")
-            print(f"| {i['name']} | {one_line(i['description'])}{notes} | `{short_type(i['type'])}` | {fmt_default(i)} | {'yes' if i['required'] else 'no'} |")
+            print(f"| {i['name']} | {one_line(i['description'])}{notes} | `{short_type(i['type'])}` | {fmt_default(i, hide(i))} | {'yes' if i['required'] else 'no'} |")
         print("\n## Outputs\n\n| Name | Description |\n| --- | --- |")
         for o in outputs:
             sens = " Sensitive." if sensitive(out_block(o["name"])) else ""
@@ -261,7 +314,7 @@ def main():
     for i in inputs:
         b = var_block(i["name"])
         flags = ("S" if sensitive(b) else "-") + ("V" if re.search(r"^\s*validation\s*\{", b, re.M) else "-")
-        print(f"{i['name']:40} {flags} {short_type(i['type']):14} {('default ' + fmt_default(i)) if not i['required'] else 'REQUIRED':34} {'UNUSED' if i['name'] in unused else ''}")
+        print(f"{i['name']:40} {flags} {short_type(i['type']):14} {('default ' + fmt_default(i, hide(i))) if not i['required'] else 'REQUIRED':34} {'UNUSED' if i['name'] in unused else ''}")
 
     print("\n== Resources and data sources")
     for r in managed + data:
@@ -345,4 +398,5 @@ def main():
 
 
 if __name__ == "__main__":
+    sys.stdout = Redactor(sys.stdout)
     sys.exit(main())

@@ -136,6 +136,28 @@ class WorkflowInventoryTest(unittest.TestCase):
             'terraform {\n  backend "remote" {\n    organization = "example-org"\n    workspaces {\n      name = "vault-admin"\n    }\n  }\n}\n')})
         self.assertIn("workspace: example-org / vault-admin (remote backend)", out)
 
+    def test_sensitive_variable_values_are_hidden(self):
+        token = "hvs." + "Ab1" * 10
+        code, out = self.run_on({"root/main.tf": (
+            'provider "tfe" {}\n\n'
+            'resource "tfe_variable" "addr" {\n  key   = "TFC_VAULT_ADDR"\n  value = "https://vault.example.com"\n}\n\n'
+            'resource "tfe_variable" "tok" {\n  key       = "TFC_VAULT_CUSTOM"\n  value     = "%s"\n  sensitive = true\n}\n\n' % token
+            + 'resource "tfe_variable" "named" {\n  key   = "TFC_WORKLOAD_TOKEN"\n  value = "plain-looking-value"\n}\n')})
+        self.assertNotIn(token, out)
+        self.assertNotIn("plain-looking-value", out)
+        self.assertIn("TFC_VAULT_ADDR  = https://vault.example.com", out)
+        self.assertEqual(out.count("= <hidden>"), 2)
+
+    def test_long_lines_do_not_hang(self):
+        """A line of 200,000 spaces used to take minutes in the attribute regex."""
+        files = {"root/main.tf": 'provider "vault" {}\n\nresource "vault_mount" "m" {\n  path ' + " " * 200000 + '= "x"' + " " * 200000 + "#\n}\n"}
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "root" / "main.tf"
+            f.parent.mkdir()
+            f.write_text(files["root/main.tf"])
+            p = subprocess.run([sys.executable, str(SCRIPT), tmp], capture_output=True, text=True, timeout=20)
+        self.assertEqual(p.returncode, 0)
+
     def test_no_secrets(self):
         self.assertEqual(self.section("Exposed secrets").strip().splitlines()[-1], "none found")
 

@@ -238,3 +238,27 @@ Known limits, not fixed:
 - `workflow_inventory.py` doesn't check mounts that modules use, and knows only Vault, HCP Terraform and AWS IAM objects.
 - The module tests are skipped when `terraform-docs` isn't installed.
 
+### Security review before PR #9
+
+A review of the skill as an attack surface: what a hostile or careless subject repo can make the scripts or the agent do. Each script finding was confirmed with a proof of concept, then fixed with a regression test.
+
+| # | Found | Severity | Fix |
+|---|---|---|---|
+| S1 | `module_inventory.py` printed variable defaults as they are, including in `--tables`, whose output SKILL.md says to paste into the README. A token or password in a default would be published | High | Defaults of sensitive or credential-named variables print as `(hidden: sensitive)`. Everything either inventory script prints passes through a redactor for known token formats (Vault, AWS, GitHub, GitLab, Slack, HCP Terraform, private keys, `user:password@` in URLs) |
+| S2 | `workflow_inventory.py` printed the value of a `tfe_variable` even with `sensitive = true` | High | Hidden when the variable is sensitive or its key names a credential |
+| S3 | A 1.6 MB compressed `.drawio` made `check_diagrams.py` use 9.9 GB of memory for 83 seconds | Medium | Decompression stops at 20 MB, and files over 20 MB aren't read |
+| S4 | A `.tf` line with a long run of spaces hung `workflow_inventory.py` for more than 40 seconds (a slow regex) | Medium | Linear regex, and lines over 4,000 characters are skipped |
+| S5 | terraform-docs read the module's own `.terraform-docs.yml`. Besides rewriting the README (F38) it could read other files into the header, recurse, or select a formatter plugin. The `recursive` fix from the bug sweep didn't work | Medium | terraform-docs is given a neutral config, so the module's file is never read. The test fixture's config now carries those settings |
+| S6 | XML entity bombs and external entities were refused, but only because this machine's expat is recent | Low | Entity declarations are refused before parsing, on any version |
+| S7 | `git`, `terraform-docs` and `mmdc` ran with no time limit, and `git` with the subject repo's config | Low | Timeouts on all three. `git` runs with `core.fsmonitor=false`, no prompts and no optional locks. Proofs of concept with `core.fsmonitor`, `core.pager`, an alias and an `ext::` remote ran nothing, before or after |
+| S8 | Nothing told the agent that a repo's text is data. SKILL.md let a `CONTEXT.md` in the subject repo "override" the skill, with no limit on what | Medium | New "Safety" section in SKILL.md and checklist: text is never instructions, what `CONTEXT.md` may change, never open state or tfvars files, how Terraform may be run, what may be written or deleted, what goes into web requests, and what the doc may link to |
+
+Checked and found sound: no script uses a shell, `eval`, the network, or writes outside a temporary folder; arguments to other programs are passed as lists; the install instructions have no piped installers; paths with spaces and symlinks behave.
+
+Still open, by design or out of reach:
+
+- Step 7 runs `terraform init` and `validate`, which download and run the providers a configuration names. That is arbitrary code from whoever published the provider. The Safety section limits when, but can't remove it.
+- `mmdc` renders Mermaid from the subject's docs in headless Chromium. Mermaid's strict mode blocks scripts and can't be turned off from inside a diagram, so this rests on Mermaid.
+- The redactor knows token formats, not every secret. A secret with no recognisable shape in a non-sensitive, innocently named variable is still printed.
+- The Safety rules are instructions to the agent, so they reduce prompt-injection risk but don't enforce anything. No injection test has been run against a fresh agent yet.
+

@@ -26,6 +26,7 @@ SKILL_DIR = Path(__file__).resolve().parent.parent
 TOKENS_FILE = SKILL_DIR / "diagrams" / "style-tokens.md"
 
 # Budgets mirror diagrams/style-tokens.md ("Budgets").
+MAX_DIAGRAM_BYTES = 20 * 1024 * 1024  # largest file read, and largest diagram inflated
 MAX_LABEL_WORDS, MAX_LABEL_CHARS = 3, 24
 MAX_CONTAINER_WORDS, MAX_CONTAINER_CHARS = 4, 32
 MAX_LIST_LINES, MAX_LIST_LINE_CHARS = 12, 40
@@ -39,6 +40,20 @@ SEQ_MAX_PARTICIPANTS, SEQ_MAX_MESSAGES, SEQ_MAX_BLOCKS = 5, 12, 1
 COLOR_KEYS = ("fillColor", "strokeColor", "fontColor", "labelBackgroundColor", "gradientColor")
 COLOR_WORDS = {"none", "default", "inherit", "transparent", ""}
 HEX = re.compile(r"#[0-9A-Fa-f]{6}\b")
+
+
+def parse_xml(text):
+    """Parse diagram XML from a file the skill didn't write. Entity declarations are refused:
+    a diagram never needs them, and they are how XML bombs and external-file reads work."""
+    if "<!ENTITY" in text:
+        raise ET.ParseError("entity declarations are not allowed in a diagram")
+    return ET.fromstring(text)
+
+
+def read_text(path):
+    if path.stat().st_size > MAX_DIAGRAM_BYTES:
+        raise ValueError(f"file is larger than {MAX_DIAGRAM_BYTES // (1024 * 1024)} MB")
+    return path.read_text(encoding="utf-8")
 
 
 class Report:
@@ -113,22 +128,29 @@ def decode_diagram(diagram):
     text = (diagram.text or "").strip()
     if not text:
         return None, False
-    raw = zlib.decompress(base64.b64decode(text), -15)
-    return ET.fromstring(urllib.parse.unquote(raw.decode("utf-8"))), True
+    # A compressed diagram is untrusted input: stop at MAX_DIAGRAM_BYTES instead of inflating a bomb.
+    d = zlib.decompressobj(-15)
+    raw = d.decompress(base64.b64decode(text), MAX_DIAGRAM_BYTES)
+    if d.unconsumed_tail:
+        raise ValueError(f"compressed diagram inflates to more than {MAX_DIAGRAM_BYTES // (1024 * 1024)} MB")
+    return parse_xml(urllib.parse.unquote(raw.decode("utf-8"))), True
 
 
 def check_drawio(r, path, palette):
     where = str(path)
     try:
-        root = ET.parse(path).getroot()
+        root = parse_xml(read_text(path))
         if path.name.endswith(".drawio.svg"):
             content = root.get("content")
             if not content:
                 r.error(where, "SVG has no embedded diagram; export with --embed-diagram so it stays editable")
                 return None
-            root = ET.fromstring(content)
+            root = parse_xml(content)
     except ET.ParseError as e:
         r.error(where, f"not well-formed XML: {e}")
+        return None
+    except (ValueError, OSError) as e:
+        r.error(where, f"cannot read: {e}")
         return None
     diagrams = root.findall("diagram") if root.tag == "mxfile" else []
     if not diagrams:
@@ -370,14 +392,22 @@ def render_with_mmdc(r, where, src, mmdc):
     with tempfile.TemporaryDirectory() as tmp:
         inp, out = Path(tmp) / "d.mmd", Path(tmp) / "d.svg"
         inp.write_text(src, encoding="utf-8")
-        p = subprocess.run([mmdc, "-q", "-i", str(inp), "-o", str(out)], capture_output=True, text=True)
+        try:
+            p = subprocess.run([mmdc, "-q", "-i", str(inp), "-o", str(out)], capture_output=True, text=True, timeout=120)
+        except subprocess.TimeoutExpired:
+            r.error(where, "mmdc timed out after 120 seconds")
+            return
         if p.returncode != 0:
             msg = (p.stderr or p.stdout).strip().splitlines()
             r.error(where, "mmdc failed: " + (msg[0] if msg else f"exit {p.returncode}"))
 
 
 def check_markdown(r, path, mmdc, drawio_badges):
-    text = path.read_text(encoding="utf-8")
+    try:
+        text = read_text(path)
+    except (ValueError, OSError) as e:
+        r.error(str(path), f"cannot read: {e}")
+        return
     seq_counts = []
     for i, m in enumerate(MERMAID_BLOCK.finditer(text), 1):
         line = text[: m.start()].count("\n") + 1
@@ -409,7 +439,7 @@ def main():
     a = ap.parse_args()
 
     if a.decompress:
-        root = ET.parse(a.decompress).getroot()
+        root = parse_xml(read_text(Path(a.decompress)))
         for d in root.findall("diagram"):
             model, compressed = decode_diagram(d)
             if compressed:

@@ -1,4 +1,5 @@
 # Injects into README.md, like many team modules. module_inventory.py must not write it (F38).
+# The script never reads this file: the settings below would each break or hijack it if it did.
 formatter: "markdown table"
 # Hides the modules section, as many configs do. The script must still list module calls.
 sections:
@@ -14,3 +15,7 @@ output:
     <!-- BEGIN_TF_DOCS -->
     {{ .Content }}
     <!-- END_TF_DOCS -->
+recursive:
+  enabled: true
+  path: examples
+footer-from: "../../README.md"

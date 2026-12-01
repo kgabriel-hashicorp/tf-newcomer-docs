@@ -119,6 +119,22 @@ class ModuleInventoryTest(unittest.TestCase):
         self.assertEqual(secrets.count("CHECK"), 1, secrets)
         self.assertIn("main.tf:1 literal default on a credential-named variable", secrets)
 
+    def test_secret_defaults_are_never_printed(self):
+        """A credential in a default must not reach the report or the tables that go into a README."""
+        token = "hvs." + "Ab1" * 10
+        files = {"main.tf": (
+            'variable "vault_token" {\n  type    = string\n  default = "%s"\n}\n\n' % token
+            + 'variable "db_password" {\n  type      = string\n  sensitive = true\n  default   = "Sup3r-S3cret!"\n}\n\n'
+            + 'variable "region" {\n  type    = string\n  default = "us-east-1"\n}\n\n'
+            + 'resource "terraform_data" "x" {\n  for_each = { a = "%s" }\n  input    = [var.vault_token, var.db_password, var.region]\n}\n' % token)}
+        for args in ((), ("--tables",)):
+            code, out = self.run_on(files, *args)
+            self.assertEqual(code, 0, out)
+            self.assertNotIn(token, out)
+            self.assertNotIn("Sup3r-S3cret!", out)
+            self.assertIn("(hidden: sensitive)", out)
+            self.assertIn('"us-east-1"', out)  # ordinary defaults are still shown
+
     def test_outputs(self):
         self.assertEqual(self.section("Outputs").strip(), "mount_path")
 

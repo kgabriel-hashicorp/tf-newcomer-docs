@@ -29,6 +29,7 @@ the provider's namespace joined with the resource's own `namespace`. `<unset>` m
 so the namespace comes from VAULT_NAMESPACE or the login token at run time.
 """
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -36,20 +37,24 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from module_inventory import HEREDOC, SECRET_PATTERNS, block_end  # noqa: E402
+from module_inventory import CRED_NAME, HEREDOC, HIDDEN, MAX_FILE_BYTES, SECRET_PATTERNS, Redactor, block_end, redact  # noqa: E402
 
 SKIP_DIRS = {".terraform", ".git", "node_modules"}
 EXAMPLE_DIRS = {"examples", "_examples", "test", "tests", "fixtures"}
 TOP = re.compile(r'^(resource|data|module|provider|variable|locals|terraform|output|check|removed|import|moved)\b([^{\n]*)\{', re.M)
 BROWSE_HOSTS = ("github", "gitlab")
 UNSET = "<unset>"
+MAX_LINE = 4000  # longer lines are generated data, not attributes; skipping them keeps parsing linear
 CRED_INPUTS = ("access_key", "secret_key", "password", "bindpass", "credentials", "client_secret",
                "private_key", "secret_id", "token")
 
 
 def git(top, *args):
     try:
-        return subprocess.run(["git", "-C", str(top), *args], capture_output=True, text=True, timeout=10).stdout.strip()
+        # The repo is someone else's: don't let its config start programs (fsmonitor), prompt, or take locks.
+        env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0", "GIT_PAGER": "cat"}
+        return subprocess.run(["git", "-c", "core.fsmonitor=false", "-C", str(top), *args],
+                              capture_output=True, text=True, timeout=10, env=env).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return ""
 
@@ -77,7 +82,10 @@ def repo_info(d):
 
 
 def read(p):
+    """A file's text, or "" when it can't be read, isn't UTF-8, or is too large to be hand-written code."""
     try:
+        if p.stat().st_size > MAX_FILE_BYTES:
+            return ""
         return p.read_text(encoding="utf-8")
     except (UnicodeDecodeError, OSError):
         return ""
@@ -126,10 +134,10 @@ def attrs(body):
             if line.strip() == heredoc:
                 heredoc = None
             continue
-        if depth == 0:
-            m = re.match(r"^\s*([A-Za-z_][\w-]*)\s*=\s*(.+?)\s*$", line)
-            if m and m.group(1) not in out:
-                out[m.group(1)] = strip_comment(m.group(2))
+        if depth == 0 and len(line) <= MAX_LINE:
+            m = re.match(r"\s*([A-Za-z_][\w-]*)\s*=(?!=)(.*)", line)
+            if m and m.group(2).strip() and m.group(1) not in out:
+                out[m.group(1)] = strip_comment(m.group(2).strip())
         h = HEREDOC.search(line)
         if h:
             heredoc = h.group(1)
@@ -315,7 +323,10 @@ def inventory(root):
             key, _ = root.value(a.get("key"))
             if key and key.startswith("TFC_"):
                 v, _ = root.value(a.get("value"))
-                objects.append(("env var", key, "", f"= {v}", *where))
+                # Never show a value marked sensitive, or one whose key says it is a credential.
+                secret = root.value(a.get("sensitive"))[0] == "true" or a.get("sensitive", "").strip() == "true" \
+                    or re.search(r"TOKEN|SECRET|PASSWORD|PRIVATE_KEY|ACCESS_KEY", key)
+                objects.append(("env var", key, "", f"= {HIDDEN if secret else v}", *where))
     for o in objects:
         for part in (o[1], o[2]):
             if isinstance(part, str) and "?" in part:
@@ -443,4 +454,5 @@ def main():
 
 
 if __name__ == "__main__":
+    sys.stdout = Redactor(sys.stdout)
     sys.exit(main())
