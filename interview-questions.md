@@ -29,6 +29,7 @@ If step 2 found exposed secrets (credentials in `.tf` defaults, committed state 
 - **Systems in play** and who owns each one (this fills the "Applied by" column of "Where each piece lives"; with no answer, the column is dropped). For example: the platform team owns Vault, the app team owns the workspace.
 - **Trust direction.** Which system proves its identity to which, and with what (a JWT/OIDC workload identity token, AppRole, a static token)? What claims are bound (organization, project, workspace, run phase)?
 - **Credential lifetime.** Static or dynamic? What are the TTLs? Are plan and apply given different roles? For each mount under `ROOT CREDENTIALS set by Terraform`: does anyone rotate that credential outside Terraform? Default: no, Terraform owns it.
+- **Where Terraform runs** (only if a root has a `cloud` block or `remote` backend and step 2 found local files, a kubeconfig or a private endpoint). Remote runs on HCP Terraform, an HCP Terraform agent inside the network, or local execution (HCP Terraform keeps the state, the run happens on the operator's machine)? Default: what the code needs, usually local execution. The doc says it in one line.
 - **Setup order.** Which parts are one-time admin setup, and which does each new workspace or team repeat?
 - **Namespaces and paths.** Are there Vault namespaces, non-default auth or secrets mount paths, or a TFC project scoping?
 - **What the reader may change.** Which parts are the reader's to configure, and which belong to another team?

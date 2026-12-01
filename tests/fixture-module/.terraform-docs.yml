@@ -1,0 +1,9 @@
+# Injects into README.md, like many team modules. module_inventory.py must not write it (F38).
+formatter: "markdown table"
+output:
+  file: README.md
+  mode: inject
+  template: |-
+    <!-- BEGIN_TF_DOCS -->
+    {{ .Content }}
+    <!-- END_TF_DOCS -->

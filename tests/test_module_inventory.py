@@ -3,6 +3,7 @@
 Compares every section of the report, not just the checks, so a change that breaks
 the resource listing (F22) or the counts fails here. Needs terraform-docs.
 """
+import hashlib
 import shutil
 import subprocess
 import sys
@@ -18,8 +19,11 @@ FIXTURE = HERE / "fixture-module"
 class ModuleInventoryTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        readme = FIXTURE / "README.md"
+        cls.readme_before = hashlib.sha256(readme.read_bytes()).hexdigest()
         cls.out = subprocess.run([sys.executable, str(SCRIPT), str(FIXTURE)],
                                  capture_output=True, text=True, check=True).stdout
+        cls.readme_after = hashlib.sha256(readme.read_bytes()).hexdigest()
 
     def section(self, name):
         part = self.out.split(f"== {name}", 1)[1]
@@ -39,6 +43,17 @@ class ModuleInventoryTest(unittest.TestCase):
     def test_unused_input(self):
         rows = [l for l in self.section("Variables").splitlines() if "UNUSED" in l]
         self.assertEqual([r.split()[0] for r in rows], ["unused_input"])
+
+    def test_injecting_terraform_docs_config_leaves_readme_alone(self):
+        """F38: the fixture's .terraform-docs.yml injects into README.md; the script must not."""
+        self.assertEqual(self.readme_before, self.readme_after)
+
+    def test_caller_states(self):
+        """F39: the module itself is ok, an existing sibling is other, a missing folder is BROKEN."""
+        states = {l.split()[0]: l for l in self.section("Example callers").strip().splitlines() if "source =" in l}
+        self.assertIn('source = "../.."', states["ok"])
+        self.assertIn("fixture-module-sibling", states["other"])
+        self.assertIn("does-not-exist", states["BROKEN"])
 
     def test_outputs(self):
         self.assertEqual(self.section("Outputs").strip(), "mount_path")

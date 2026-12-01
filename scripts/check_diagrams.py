@@ -92,13 +92,14 @@ def check_list(r, where, value):
             r.warn(where, f'list line "{ln}" is over {MAX_LIST_LINE_CHARS} chars')
 
 
-def check_label(r, where, label, max_words, max_chars):
+def check_label(r, where, label, max_words, max_chars, question_ok=False):
+    """question_ok: a flowchart decision node ({...}) may end in '?'."""
     if not label:
         return
     words = label.split()
     if len(words) > max_words or len(label) > max_chars:
         r.warn(where, f'label "{label}" is over {max_words} words / {max_chars} chars')
-    if re.search(r"[.!?]$", label) or "\n" in label:
+    if re.search(r"[.!]$" if question_ok else r"[.!?]$", label) or "\n" in label:
         r.warn(where, f'label "{label}" reads like a sentence')
 
 
@@ -282,7 +283,7 @@ MERMAID_BLOCK = re.compile(r"^```mermaid[ \t]*\n(.*?)^```", re.S | re.M)
 SEQ_MSG = re.compile(r"^\s*[\w ]+?\s*(-->>|->>|--\)|-\)|--x|-x|-->|->)\s*[+-]?[\w ]+?\s*:\s*(.*)$")
 SEQ_PARTICIPANT = re.compile(r"^\s*(participant|actor)\s+(\S+)(?:\s+as\s+(.*))?$")
 SEQ_BLOCK = re.compile(r"^\s*(alt|opt|loop|par|critical|break)\b")
-FLOW_NODE = re.compile(r'\b([A-Za-z][\w-]*)\s*(?:\[\[|\[\(|\(\(|\[|\(|\{\{|\{|>)\s*"?([^"\]\)\}]*)"?\s*(?:\]\]|\)\]|\)\)|\]|\)|\}\}|\})')
+FLOW_NODE = re.compile(r'\b([A-Za-z][\w-]*)\s*(\[\[|\[\(|\(\(|\[|\(|\{\{|\{|>)\s*"?([^"\]\)\}]*)"?\s*(?:\]\]|\)\]|\)\)|\]|\)|\}\}|\})')
 FLOW_EDGE_LABEL = re.compile(r'--\s*"([^"]+)"\s*-->|-\.\s*"([^"]+)"\s*\.->|\|([^|]+)\|')
 FLOW_COMPACT = re.compile(r'[\w\]\)\}]\s?--[A-Za-z][^>\n]*-->')
 
@@ -349,15 +350,15 @@ def check_flowchart(r, where, src, lines):
                 check_label(r, where, m.group(1), MAX_CONTAINER_WORDS, MAX_CONTAINER_CHARS)
             continue
         for m in FLOW_NODE.finditer(s):
-            nodes[m.group(1)] = m.group(2).strip()
+            nodes[m.group(1)] = (m.group(3).strip(), m.group(2) == "{")
         for m in FLOW_EDGE_LABEL.finditer(s):
             check_label(r, where, next(g for g in m.groups() if g).strip(), MAX_LABEL_WORDS, MAX_LABEL_CHARS)
         if FLOW_COMPACT.search(s):
             r.warn(where, f"compact link label in {s!r}; use the spaced form a -- \"label\" --> b")
         if "<br" in s:
             r.warn(where, "line break in a label; shorten it instead")
-    for nid, label in nodes.items():
-        check_label(r, where, label, MAX_LABEL_WORDS, MAX_LABEL_CHARS)
+    for nid, (label, decision) in nodes.items():
+        check_label(r, where, label, MAX_LABEL_WORDS, MAX_LABEL_CHARS, question_ok=decision)
     if len(nodes) > FLOW_MAX_NODES:
         r.warn(where, f"{len(nodes)} nodes (budget {FLOW_MAX_NODES}); split the flowchart")
 

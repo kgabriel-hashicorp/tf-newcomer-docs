@@ -11,6 +11,7 @@ How we test the skill and what each run found. Name test subjects generically (e
 | S3 | Vault config repo's TFC + Vault JWT module (11 resources, 4 data sources, 24 inputs, 7 outputs), with an existing README and diagrams | Workflow, plus merging into existing docs | Workflow template, sequence numbering, draw.io badges, trust-boundary troubleshooting, merging into existing docs |
 | S4 | A repo whose README is stale or wrong | Module | Trusts the code over the old README |
 | S5 | Vault config repo, end to end: HCP Terraform runs get AWS credentials from Vault's AWS secrets engine. Spans 3 modules and 5 root folders, and the author supplied a hand-drawn overview diagram as the target | Workflow, overview | A two-level figure (setup and every run), facts spread across several roots, Vault-backed dynamic credentials, pieces the repo doesn't have yet |
+| S6 | Red Hat OpenShift on AWS (ROSA HCP) cluster module with 5 submodules (4 copied from upstream), 3 example roots, an existing getting-started guide, a CLI-mapping README and 3 multi-page draw.io files. Two applies with a manual certificate step between them, across Red Hat, two AWS accounts and the cluster API | Module that wires a workflow, merge | Merging into large existing docs, a module whose `.terraform-docs.yml` injects into the README, replacing off-palette figures, a flow that depends on where Terraform runs |
 
 ## How to run a test
 
@@ -42,6 +43,7 @@ How we test the skill and what each run found. Name test subjects generically (e
 | R4 | 2026-11-30 | S3 | `9f85e3d` | Pass. Found real bugs in the existing README's examples. One figure redo | F22 to F27 below | F22–F26 on `fix/r4-findings` (F27 needs no change) |
 | R5 | 2026-11-30 | S5 | `df0a080` | Pass. The figure was clean at the first render. One wrong claim in the interview, caught on rereading the code | F28 to F33 below | F28–F33 on `fix/r5-findings` |
 | R6 | 2026-11-30 | S5 (3 locations, 2 repos) | `583fc9a` | Pass. The figure needed one relabel. The inventory found the duplicate role on its own | F34 to F37 below | Fixed in PR #6 |
+| R7 | 2026-12-01 | S6 | `fb98d55` | Pass with a patched inventory script. The first inventory run rewrote the module's README in the copy and crashed. Both figures needed one layout fix | F38 to F41 below | Fixed in PR #7 |
 
 ### R1 findings (S1, KV v2 module)
 
@@ -167,6 +169,17 @@ Checks:
 | F35 | The overview pattern gives each setup box one connector, but "AWS config" creates pieces in two systems: Vault roles and AWS IAM. Two plain `creates` connectors into the same namespace were ambiguous until each label said what it creates | `drawio-patterns.md`: one connector per target container, labelled with what it creates in up to 3 words ("creates Vault roles", "creates IAM") |
 | F36 | The template's "Where each piece lives" table has an "Applied by" column, but nothing in the code names the teams. The column was dropped rather than guessed | Template: make the column conditional on the author naming owners (the "Systems in play" interview question) |
 | F37 | The AWS repo is a folder inside a monorepo, so the first cross-repo links pointed at a repo that doesn't exist. They had to be rebuilt by hand as `<modules-repo>/tree/main/aws-dynamic-creds/...` | `workflow_inventory.py`: print each root's `git remote get-url origin` and its path in the repo, so the doc builds correct full URLs. Step 5 builds links from that output |
+
+### R7 findings (S6, ROSA HCP cluster module)
+
+Ran in the authoring session. Interview: one round of 7 questions, "defaults are fine". Output: merged `docs/README.md` (new section 4 with an overview figure, a 10-message Mermaid sequence and steps 1 to 10 under the guide's phases A to F, plus edits to sections 2, 3, 5, 6 and 9), two `.drawio.svg` figures (flow with 10 badges, module inputs to resources to outputs) replacing 3 `.drawio` files with 7 pages, and one link sentence in the top README. The checker passed with 0 errors on both figures. Its 16 warnings are all in the author's two existing Mermaid flowcharts, kept under the merge rule.
+
+| # | Finding | Proposed fix |
+|---|---|---|
+| F38 | `module_inventory.py` runs `terraform-docs json <dir>`. The module's `.terraform-docs.yml` sets `output.file: README.md` and `mode: inject`, so terraform-docs wrote the JSON into the module's README instead of stdout, and the script crashed on empty output. On a real repo this edits the author's README. It only hit the run copy | Pass `--output-file=` so terraform-docs always prints to stdout (checked: README untouched, JSON printed). Add a fixture with an injecting `.terraform-docs.yml` and a test that the README is unchanged |
+| F39 | "Example callers" marks every call from the module's own examples to a sibling module (`../../../_modules/ocm-role`) as `BROKEN`, even when the folder exists. 8 of 11 lines were false alarms; only the 3 calls to a moved `naming` folder were really broken | Three states: `ok` (points at the module), `other` (another module that exists), `BROKEN` (the folder is missing or has no `.tf` files). Test both new states |
+| F40 | In a merge, the checker warns on the author's existing Mermaid blocks (16 warnings: `<br/>` in labels, decision nodes ending in `?` read as sentences). The skill says to fix or justify every warning, but the merge rule says to keep the author's wording | SKILL.md step 7: in a merge, fix warnings in blocks the skill wrote, and list warnings in the author's blocks in the delivery note as kept. The checker shouldn't call a flowchart decision label (`{...?}`) a sentence |
+| F41 | The example root has a `cloud` block, but the flow reads local files (`file(var.wildcard_certificate_file)`, a kubeconfig from `oc login`) and needs a private API. A remote HCP Terraform run can't do that, so the flow is only correct with local execution. Nothing in the skill prompted the check; it was caught by reading the code | Step 2: when a root has a `cloud` block, check for `file()` of a variable path, kubeconfig or other local paths, and private endpoints. Interview: a "Where Terraform runs" question (remote, agent or local execution), defaulting to what the code needs, and the doc says it in one line |
 
 **For the author (real repos, left out of the doc at their request):**
 - `s3-reader` is defined in both repos.

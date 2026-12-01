@@ -12,8 +12,9 @@ adds only the checks terraform-docs doesn't do:
     the variable's own block)
   - count/for_each on each resource, for the "What it creates" table
   - signs that the module is a copy of a public module (provider_meta user agent, upstream names)
-  - example callers: each relative `source` resolved; BROKEN when a file in the module's own
-    examples does not resolve to the module; callers elsewhere under --repo-root
+  - example callers: each relative `source` resolved. `ok` points at the module, `other` at another
+    module that exists (a sibling the example also calls), `BROKEN` at a folder that is missing or
+    has no .tf files. Callers elsewhere under --repo-root are listed too
   - exposed-secret candidates and state/tfvars files, by file and line, never the value
 
 --groups FILE.json  Assign every variable to one figure input group. Each value is either a list of
@@ -61,10 +62,12 @@ def read(p):
 
 
 def terraform_docs(mod):
+    # --output-file= keeps terraform-docs on stdout. Without it, a module's .terraform-docs.yml with
+    # output.file and mode: inject makes terraform-docs rewrite the module's README instead.
     exe = shutil.which("terraform-docs")
     if not exe:
         sys.exit("terraform-docs is required: brew install terraform-docs (or see https://terraform-docs.io)")
-    p = subprocess.run([exe, "json", "--sort=false", str(mod)], capture_output=True, text=True)
+    p = subprocess.run([exe, "json", "--sort=false", "--output-file=", str(mod)], capture_output=True, text=True)
     if p.returncode != 0:
         sys.exit(f"terraform-docs failed: {p.stderr.strip()}")
     return json.loads(p.stdout)
@@ -124,7 +127,7 @@ def find_tf(root):
 
 
 def callers(mod, repo_root):
-    """(file, line, source, resolved, ok) for module blocks with relative sources."""
+    """(file, line, source, resolved, status) for module blocks with relative sources."""
     own = [mod / d for d in ("examples", "_examples", "example", "tests") if (mod / d).is_dir()]
     roots = set(own) | ({Path(repo_root).resolve()} if repo_root else set())
     seen, out = set(), []
@@ -142,7 +145,8 @@ def callers(mod, repo_root):
                 in_own = any(str(p).startswith(str(o) + os.sep) for o in own)
                 points_here = target == mod or str(target).startswith(str(mod) + os.sep)
                 if in_own or points_here:
-                    out.append((p, t[:start].count("\n") + 1, sm.group(1), target, points_here))
+                    status = "ok" if points_here else "other" if target.is_dir() and any(target.glob("*.tf")) else "BROKEN"
+                    out.append((p, t[:start].count("\n") + 1, sm.group(1), target, status))
     return out
 
 
@@ -238,8 +242,8 @@ def main():
     if not cs:
         print("none found (searched the module's examples" + (f" and {repo_root})" if repo_root else ")"))
     for p, line, src, target, ok in cs:
-        print(f"{'ok    ' if ok else 'BROKEN'} {p}:{line} source = \"{src}\" -> {target}")
-    if any(not ok for *_, ok in cs):
+        print(f"{ok:6} {p}:{line} source = \"{src}\" -> {target}")
+    if any(ok == "BROKEN" for *_, ok in cs):
         print("BROKEN callers can't run. Report them to the author and don't link them from the doc.")
 
     print("\n== Exposed secrets (values never printed)")
