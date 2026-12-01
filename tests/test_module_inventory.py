@@ -55,6 +55,19 @@ class ModuleInventoryTest(unittest.TestCase):
         self.assertIn("fixture-module-sibling", states["other"])
         self.assertIn("does-not-exist", states["BROKEN"])
 
+    def test_local_module_calls_are_listed(self):
+        """F48: resources inside a called local module aren't counted, so the report names the module."""
+        self.assertIn('module.sibling  source = "../fixture-module-sibling"', self.section("Local modules it calls"))
+
+    def test_copied_module_signs(self):
+        """F48: a copyright header or a LICENSE file marks a vendored module; the plain fixture has neither."""
+        self.assertIn("no signs found", self.section("Copied from a public module?"))
+        out = subprocess.run([sys.executable, str(SCRIPT), str(FIXTURE.parent / "fixture-module-sibling")],
+                             capture_output=True, text=True, check=True).stdout
+        copied = out.split("== Copied from a public module?", 1)[1].split("\n== ", 1)[0]
+        self.assertIn("copyright header in a .tf file: Example Upstream Inc.", copied)
+        self.assertIn("ships its own LICENSE file", copied)
+
     def test_outputs(self):
         self.assertEqual(self.section("Outputs").strip(), "mount_path")
 

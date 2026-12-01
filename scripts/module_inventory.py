@@ -51,6 +51,7 @@ SECRET_PATTERNS = [
 UPSTREAM_HINTS = [
     (re.compile(r'provider_meta\s+"[^"]+"\s*\{[^}]*user_agent[^}]*"([^"]+)"', re.S), "provider_meta user agent"),
     (re.compile(r"terraform-aws-modules|terraform-google-modules|Azure/terraform-azurerm|cloudposse"), "upstream name"),
+    (re.compile(r"^(?:#|//)\s*Copyright\s+(?:\(c\)\s*)?(.+?)\s*$", re.M | re.I), "copyright header in a .tf file"),
 ]
 
 
@@ -64,10 +65,11 @@ def read(p):
 def terraform_docs(mod):
     # --output-file= keeps terraform-docs on stdout. Without it, a module's .terraform-docs.yml with
     # output.file and mode: inject makes terraform-docs rewrite the module's README instead.
+    # --show all overrides a config that hides sections (often modules), so nothing is missed.
     exe = shutil.which("terraform-docs")
     if not exe:
         sys.exit("terraform-docs is required: brew install terraform-docs (or see https://terraform-docs.io)")
-    p = subprocess.run([exe, "json", "--sort=false", "--output-file=", str(mod)], capture_output=True, text=True)
+    p = subprocess.run([exe, "json", "--sort=false", "--output-file=", "--show", "all", str(mod)], capture_output=True, text=True)
     if p.returncode != 0:
         sys.exit(f"terraform-docs failed: {p.stderr.strip()}")
     return json.loads(p.stdout)
@@ -234,8 +236,18 @@ def main():
     hints = [(kind, m.group(1) if m.groups() else m.group(0)) for rx, kind in UPSTREAM_HINTS for m in rx.finditer(allt)]
     for kind, val in dict.fromkeys(hints):
         print(f"likely: {kind}: {val}  -> ask the author whether it is modified, and which upstream version")
+    for name in ("LICENSE", "LICENSE.txt", "LICENSE.md", "NOTICE"):
+        if (mod / name).is_file():
+            hints.append(("file", name))
+            print(f"likely: the module ships its own {name} file  -> ask the author where it was copied from, and which version")
     if not hints:
         print("no signs found")
+
+    local = [m for m in docs.get("modules") or [] if str(m.get("source", "")).startswith((".", "/"))]
+    if local:
+        print("\n== Local modules it calls (run this script on each: what they create isn't counted above)")
+        for m in local:
+            print(f"module.{m['name']}  source = \"{m['source']}\" -> {(mod / m['source']).resolve()}")
 
     print("\n== Example callers")
     cs = callers(mod, repo_root)

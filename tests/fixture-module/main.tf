@@ -41,3 +41,8 @@ output "mount_path" {
   description = "Path of the mount."
   value       = vault_mount.this.path
 }
+
+# A local module call: the inventory lists it so its resources get inventoried too.
+module "sibling" {
+  source = "../fixture-module-sibling"
+}

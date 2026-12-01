@@ -28,6 +28,12 @@ class LabelRulesTest(unittest.TestCase):
         out = check('```mermaid\nflowchart TD\n  p["terraform plan"] --> v["Plan clean?"]\n```\n')
         self.assertIn('label "Plan clean?" reads like a sentence', out)
 
+    def test_stadium_node_label_has_no_stray_bracket(self):
+        """F48: ([...]) is one node shape, so its label doesn't start with '['."""
+        out = check('```mermaid\nflowchart TD\n  s(["Check the result by hand now"]) --> p["terraform plan"]\n```\n')
+        self.assertIn('label "Check the result by hand now" is over', out)
+        self.assertNotIn('"[', out)
+
 
 if __name__ == "__main__":
     unittest.main()

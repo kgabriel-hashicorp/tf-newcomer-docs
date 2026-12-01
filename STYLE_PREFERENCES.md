@@ -24,7 +24,7 @@ House rules for every doc this skill writes. If a project ships its own `STYLE_P
 
 - Every block gets a language tag: `shell`, `hcl` or `console`.
 - Commands must work when pasted as written. Mark placeholders as `<like-this>` and explain each one right after the block.
-- Never put real credentials, account IDs, org names or tokens in a block. Use obvious placeholders.
+- Never put real credentials, account IDs, org names or tokens in a block. Use obvious placeholders. This wins over copying an example caller's values, and it holds even when the repo's own examples hard-code them.
 - Show output in a separate `console` block, trimmed to the lines that show success.
 
 ## Tables

@@ -1,5 +1,12 @@
 # Injects into README.md, like many team modules. module_inventory.py must not write it (F38).
 formatter: "markdown table"
+# Hides the modules section, as many configs do. The script must still list module calls.
+sections:
+  show:
+    - requirements
+    - resources
+    - inputs
+    - outputs
 output:
   file: README.md
   mode: inject
