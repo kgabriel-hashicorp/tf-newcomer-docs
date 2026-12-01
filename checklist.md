@@ -19,6 +19,7 @@ Run `scripts/check_diagrams.py` first, then go through every item below. An item
 - [ ] Every `DUPLICATE`, `POSSIBLE DUPLICATE` and `NO DEFINITION` was reported to the author. Nothing was called missing without a search of the whole repo, quoted in the report.
 - [ ] Links to other repos are full URLs taken from the inventory's `url:` lines, not relative paths or URLs guessed from folder names.
 - [ ] Every mount under `ROOT CREDENTIALS set by Terraform` was raised in the credential-lifetime question.
+- [ ] If a root has a `cloud` block or `remote` backend, the doc says where Terraform runs, and every local file and private endpoint the flow needs is reachable there.
 - [ ] Workflow: each system's behaviour (who logs in, token claims, defaults, renewal) matches its developer.hashicorp.com page, and the doc doesn't claim more than the page says.
 
 ## Reader path
@@ -29,7 +30,7 @@ Run `scripts/check_diagrams.py` first, then go through every item below. An item
 - [ ] Every command block runs as written, apart from placeholders that are explained right after it.
 - [ ] Authentication gets one generic sentence (or the detail the author asked for), with no credentials.
 - [ ] If the subject holds data, the doc says what removing it deletes.
-- [ ] Existing docs were handled the way the author chose (overwrite, merge or alongside). Nothing uncommitted was overwritten without asking. In a merge, the checker ran only on the files the skill wrote or changed.
+- [ ] Existing docs were handled the way the author chose (overwrite, merge or alongside). Nothing uncommitted was overwritten without asking. In a merge, the checker ran only on the files the skill wrote or changed, and warnings in the author's own blocks are listed in the delivery note as kept.
 - [ ] For readers new to Terraform only: prerequisites come with commands that check them, each changing command is followed by its expected output, and Troubleshooting quotes exact error text. In a workflow doc, Troubleshooting has at least one entry per trust boundary.
 
 ## Doc and diagram are one artifact

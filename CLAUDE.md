@@ -39,12 +39,14 @@ tf-newcomer-docs/
     overview-setup-run.drawio (overview: setup row by owner + badged run row)
   tests/
     test_module_inventory.py (regression test for scripts/module_inventory.py)
-    fixture-module/      (small module the test reads)
+    fixture-module/      (small module the test reads, with an injecting .terraform-docs.yml and an example)
+    fixture-module-sibling/ (a sibling module the fixture's example calls)
     test_workflow_inventory.py (regression test for scripts/workflow_inventory.py)
     fixture-workflow/    (two small repos the test reads)
+    test_check_diagrams.py (label rules the examples don't exercise)
 ```
 
-Diagram style: HVD palette (from the hvd-diagram skill) is the default. `diagrams/style-tokens.md` is the single source of truth; the checker reads its hex values. Keep `python3 scripts/check_diagrams.py examples diagrams` at 0 errors, 0 warnings, and both `tests/test_*.py` passing.
+Diagram style: HVD palette (from the hvd-diagram skill) is the default. `diagrams/style-tokens.md` is the single source of truth; the checker reads its hex values. Keep `python3 scripts/check_diagrams.py examples diagrams` at 0 errors, 0 warnings, and every `tests/test_*.py` passing.
 
 Naming rules:
 - Folder name and the `name:` field in SKILL.md must match exactly: `tf-newcomer-docs`.
